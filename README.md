@@ -4,7 +4,7 @@ ProteinColorBead is a web application for the visualization of **pre-aligned** p
 
 The same symbol specification drives both the interactive browser viewer and the Matplotlib publication export, so the figure you download has the same geometry as what you see on screen.
 
-> **Status:** pre-publication. Citation details will be added when the associated article is published (see [Citation](#citation)).
+> **Status:** pre-publication. Citation details will be added when the associated article is published (see [How to Cite](#how-to-cite)).
 
 ## Features
 
@@ -36,7 +36,8 @@ frontend/                React 19 (Create React App + CRACO), Tailwind CSS
   src/config/about.js    editable About page content
 deploy/                  Nginx and systemd configuration examples
 docs/DEPLOYMENT.md       installation, server deployment and self-hosting guide
-scripts/                 deployment check and release-copy helpers
+scripts/                 deployment check, Docker verification, gallery rendering and release-copy helpers
+docs/gallery/            README example figures rendered from examples/
 docker-compose.yml       container deployment (HTTP); docker-compose.https.yml adds HTTPS
 ```
 
@@ -102,21 +103,73 @@ ProteinColorBead can run entirely on an institution's own server, for example fo
 - a source-code-based description of how uploaded sequences are processed, stored and logged;
 - access restriction, updates and maintenance.
 
+## Example gallery
+
+The figures below were rendered by the ProteinColorBead export engine (Matplotlib) from the real Pfam seed alignments in [`examples/`](examples/), with the default settings (no colour categories hidden, 100 DPI). Each shows the **first 12 sequences** of the alignment over **all alignment positions**; columns are kept exactly as in the Pfam seed, so columns that are gaps in these 12 sequences remain visible as gap dots. Click a figure to view it at full resolution. Regenerate them with `python scripts/render_gallery.py`.
+
+**Cytochrome c family (Pfam PF00034.27, Cytochrom_C).** First 12 of 46 sequences, 156 positions. Columns 20–24 contain the haem-binding CxxCH motif, conserved in all 12 sequences: two sulfur-containing cysteines (yellow circles) followed by histidine (blue hexagon).
+
+![ProteinColorBead rendering of the first 12 sequences of the Pfam PF00034 cytochrome c seed alignment](docs/gallery/PF00034_cytochrome_c_seed.png)
+
+**Globin family (Pfam PF00042.29, Globin).** First 12 of 73 sequences (annelid globins and fish, reptile and bird myoglobins), 141 positions. Histidine (blue hexagon) is conserved in all 12 sequences at column 78 and in at least 10 of 12 at column 39, consistent with the proximal and distal haem-pocket histidines; phenylalanine at column 18 is also invariant in these sequences.
+
+![ProteinColorBead rendering of the first 12 sequences of the Pfam PF00042 globin seed alignment](docs/gallery/PF00042_globin_seed.png)
+
+**Homeodomain family (Pfam PF00046.36, Homeodomain).** First 12 of 136 sequences, 66 positions. The recognition-helix motif W-F-Q-N-R-R at columns 56–61 is conserved in all 12 sequences: aromatic hexagons (W split red/blue as polar aromatic, F white as non-polar aromatic) followed by polar uncharged and positively ionizable residues. The basic N-terminal arm (positively ionizable R/K, blue) is visible at columns 1–5.
+
+![ProteinColorBead rendering of the first 12 sequences of the Pfam PF00046 homeodomain seed alignment](docs/gallery/PF00046_homeodomain_seed.png)
+
+Data: Pfam seed alignments (CC0 1.0), obtained from InterPro; see [examples/README.md](examples/README.md) for sources and citations.
+
+## Example datasets
+
+The [`examples/`](examples/) folder contains real protein alignments (Pfam seed alignments of cytochrome c, globin and homeodomain families) ready to upload in the MSA Visualizer. See [examples/README.md](examples/README.md) for sources and licence.
+
 ## Tests
 
 ```bash
 cd backend
 pip install -r requirements-dev.txt
-# backend must be running; tests call it over HTTP
+# the tests call a running backend over HTTP; start one with high rate limits
+RATE_LIMIT_PER_MINUTE=100000 EXPORT_RATE_LIMIT_PER_MINUTE=100000 uvicorn server:app --port 8001 &
 REACT_APP_BACKEND_URL=http://127.0.0.1:8001 python -m pytest -q -n 0 tests
-scripts/check_deployment.sh http://127.0.0.1:8001     # from the repository root
+cd .. && scripts/check_deployment.sh http://127.0.0.1:8001
 ```
 
-See docs/DEPLOYMENT.md (section "Testing an installation") for details and rate-limit settings for test runs.
+See docs/DEPLOYMENT.md (section "Testing an installation") for details.
 
-## Citation
+## How to Cite
 
-A citation file is provided in [CITATION.cff](CITATION.cff). The associated publication is not yet available; publication details and a DOI will be added when they exist.
+The scientific article describing ProteinColorBead is in preparation. Until it is published, please cite the software itself using the metadata in [CITATION.cff](CITATION.cff) (GitHub shows it under "Cite this repository").
+
+When the article is available, its reference will replace the placeholders below:
+
+> [Authors]. ProteinColorBead: a physicochemical symbol representation of multiple sequence alignments. *[Journal]* [Volume]:[Pages] ([Year]). doi:[DOI]
+
+```bibtex
+@article{proteincolorbead,
+  title   = {ProteinColorBead: a physicochemical symbol representation of multiple sequence alignments},
+  author  = {[Authors]},
+  journal = {[Journal]},
+  year    = {[Year]},
+  volume  = {[Volume]},
+  pages   = {[Pages]},
+  doi     = {[DOI]}
+}
+```
+
+Software citation (usable now):
+
+```bibtex
+@software{proteincolorbead_software,
+  author  = {Gonzalez Wong, Angel},
+  title   = {ProteinColorBead},
+  version = {1.0.0},
+  year    = {2026},
+  url     = {https://github.com/angelbioinf/ProteinColorBead},
+  license = {MIT}
+}
+```
 
 ## License
 

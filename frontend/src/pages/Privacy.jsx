@@ -18,7 +18,7 @@ export default function Privacy() {
         <p>The web server may log technical request metadata, such as time, endpoint, status code and IP address, for security and rate limiting. Sequence content and file names are not logged by the application.</p>
       </Block>
       <Block title="Cookies & tracking">
-        <p>The application sets no cookies and uses no analytics or third-party trackers. Web fonts are loaded from Google Fonts.</p>
+        <p>The application sets no cookies and uses no analytics or third-party trackers. Web fonts are served by the application itself.</p>
       </Block>
       <Block title="Confidential data">
         <p>For unpublished or confidential sequences, the institution can run its own instance. See the <a href="https://github.com/angelbioinf/ProteinColorBead/blob/main/docs/DEPLOYMENT.md" target="_blank" rel="noopener noreferrer" className="text-blue-700 hover:underline" data-testid="privacy-deployment-docs-link">deployment documentation</a> in the repository.</p>

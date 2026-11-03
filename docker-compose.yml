@@ -25,7 +25,7 @@ services:
     image: nginx:1.27-alpine
     depends_on: [backend, frontend]
     ports:
-      - "${PCB_HTTP_PORT:-8080}:80"
+      - "${PCB_BIND_ADDRESS:-0.0.0.0}:${PCB_HTTP_PORT:-8080}:80"
     volumes:
       - ./deploy/nginx/docker-http.conf:/etc/nginx/conf.d/default.conf:ro
     restart: unless-stopped

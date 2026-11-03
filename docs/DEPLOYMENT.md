@@ -255,6 +255,26 @@ sudo certbot renew --webroot -w /var/www/certbot \
   --post-hook "docker compose -f /path/to/ProteinColorBead/docker-compose.yml -f /path/to/ProteinColorBead/docker-compose.https.yml exec proxy nginx -s reload"
 ```
 
+### Verify the Docker deployment without affecting existing services
+
+`scripts/docker_verify.sh` builds the images, starts a temporary copy of the stack, runs `scripts/check_deployment.sh` against it and removes it again:
+
+```bash
+scripts/docker_verify.sh            # uses http://127.0.0.1:18080
+scripts/docker_verify.sh 19090      # another free port
+KEEP_IMAGES=1 scripts/docker_verify.sh   # keep the built images for faster reruns
+```
+
+Isolation guarantees, by design of the script:
+
+- It uses its own Compose project name (`pcbverify<process id>`), so its containers, network and images never replace or stop an existing ProteinColorBead stack or any other Compose project.
+- It publishes a single port bound to **127.0.0.1 only** (default 18080) and refuses to start if that port is already in use. Ports 80 and 443 are not used (the HTTPS override is not loaded).
+- It does not read or modify system Nginx, systemd units or certificates.
+- On exit, also after a failure or Ctrl-C, it runs `docker compose down --volumes --remove-orphans --rmi local` for its own project only, removing its containers, network and the images it built. Base images it pulled (`python`, `node`, `nginx`) stay in the local Docker cache.
+- If no `.env` exists, it uses a temporary copy of `.env.example` and deletes it afterwards; an existing `.env` is used read-only.
+
+The script prints `RESULT: PASSED` or `RESULT: FAILED` and exits with a non-zero status on failure, showing the last container logs if the API does not become healthy within 180 s. The first build downloads base images and packages and can take several minutes. Requirements: Docker Engine with the Compose plugin, `curl` and `python3` on the host, and permission to run `docker` (root or membership in the `docker` group).
+
 ### Container details
 
 - The backend container is read-only, with an in-memory `/tmp` (tmpfs). Upload temporary files therefore never reach the host disk.
@@ -285,6 +305,7 @@ sudo certbot renew --webroot -w /var/www/certbot \
 | `UPLOAD_TMP_DIR` | system temporary directory | Directory for transient upload files |
 | `WEB_CONCURRENCY` | 3 (Docker image) | Gunicorn workers (Docker; bare metal uses `-w` in the systemd unit) |
 | `PCB_HTTP_PORT` | 8080 | Host port of the Docker HTTP proxy |
+| `PCB_BIND_ADDRESS` | 0.0.0.0 | Host address the Docker HTTP proxy listens on; `127.0.0.1` makes it reachable only from the server itself (for example behind an existing institutional proxy) |
 
 ### Frontend (`frontend/.env`, build time)
 
@@ -336,13 +357,13 @@ The statements in this section describe the behaviour of the source code in this
 
 - The backend makes **no outbound network requests** and sends no sequence data anywhere.
 - The frontend has no analytics, tracking or telemetry code.
-- The page loads web fonts (IBM Plex Sans, IBM Plex Mono, Source Serif 4) from **Google Fonts** (`fonts.googleapis.com`, `fonts.gstatic.com`), as declared in `frontend/public/index.html`. This transfers the visitor's IP address and browser information to Google, but no sequence data. To avoid it, remove the three Google Fonts `<link>` lines from `frontend/public/index.html` and rebuild; the user interface then falls back to locally installed fonts. Exported figures are unaffected (they use the server's DejaVu/Liberation fonts), and the viewer's residue letters use the font family selected in Customize.
+- The interface fonts (IBM Plex Sans, IBM Plex Mono, Source Serif 4; SIL Open Font License 1.1) are bundled into the frontend build from the `@fontsource` packages and served by your own server. The browser loads no fonts or scripts from third-party servers.
 - The About page links to the laboratory website (`http://lmc.uab.cat`); it is contacted only if a user clicks the link.
 - Installation and updates download packages from PyPI and the npm registry.
 
 ### Network access
 
-- Users need HTTP(S) access to the server. The backend itself needs no internet access at runtime and can run on an isolated network, provided the frontend build and Python packages are installed beforehand (and, if desired, Google Fonts are removed as described above).
+- Users need HTTP(S) access to the server. The backend itself needs no internet access at runtime and can run on an isolated network, provided the frontend build and Python packages are installed beforehand.
 
 ### Restricting access to institutional users
 
@@ -435,6 +456,14 @@ It checks: health endpoint; symbol specification (20 amino acids, 4 colour group
 
 Then, in a browser: open **MSA Visualizer**, load the demonstration alignment, check that the viewer displays symbols, change a Customize option, and export PNG, SVG and PDF.
 
+### Docker stack
+
+```bash
+scripts/docker_verify.sh
+```
+
+Builds, starts, checks and removes a temporary, isolated Docker stack (see section D).
+
 ### Backend test suite
 
 The suite calls a running backend over HTTP. Run it **directly against the backend** (not through Nginx, whose `limit_req` rate limit rejects the rapid test requests), with high application rate limits:
@@ -446,7 +475,7 @@ RATE_LIMIT_PER_MINUTE=100000 EXPORT_RATE_LIMIT_PER_MINUTE=100000 uvicorn server:
 REACT_APP_BACKEND_URL=http://127.0.0.1:8001 python -m pytest -q -n 0 tests
 ```
 
-Expected result: all tests pass (190 at the time of writing).
+Expected result: all tests pass (199 at the time of writing).
 
 ---
 

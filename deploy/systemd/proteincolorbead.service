@@ -1,0 +1,22 @@
+# /etc/systemd/system/proteincolorbead.service
+[Unit]
+Description=ProteinColorBead API (FastAPI + Gunicorn)
+After=network.target
+
+[Service]
+Type=simple
+User=proteincolorbead
+Group=proteincolorbead
+WorkingDirectory=/opt/proteincolorbead/backend
+EnvironmentFile=/opt/proteincolorbead/backend/.env
+Environment=MPLCONFIGDIR=/tmp/proteincolorbead-mpl
+ExecStart=/opt/proteincolorbead/venv/bin/gunicorn server:app -k uvicorn.workers.UvicornWorker -w 3 -b 127.0.0.1:8001 --timeout 180 --max-requests 500 --max-requests-jitter 50
+Restart=on-failure
+PrivateTmp=true
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+MemoryMax=4G
+
+[Install]
+WantedBy=multi-user.target

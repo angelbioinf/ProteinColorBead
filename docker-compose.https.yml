@@ -1,0 +1,12 @@
+# HTTPS override. Edit deploy/nginx/docker-https.conf (replace proteincolorbead.example.org), obtain a
+# certificate into /etc/letsencrypt, then:
+#   docker compose -f docker-compose.yml -f docker-compose.https.yml up -d --build
+services:
+  proxy:
+    ports: !override
+      - "80:80"
+      - "443:443"
+    volumes: !override
+      - ./deploy/nginx/docker-https.conf:/etc/nginx/conf.d/default.conf:ro
+      - /etc/letsencrypt:/etc/letsencrypt:ro
+      - /var/www/certbot:/var/www/certbot:ro

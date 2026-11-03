@@ -1,0 +1,40 @@
+cff-version: 1.2.0
+message: >-
+  If you use ProteinColorBead, please cite the software using the metadata below.
+  A reference to the associated publication will be added here when it becomes available.
+title: ProteinColorBead
+type: software
+abstract: >-
+  A visualization tool for pre-aligned protein sequences. Each residue is represented
+  by a physicochemically inspired symbol, where shape, size, and color encode the
+  amino acid's properties.
+authors:
+  - given-names: Angel
+    family-names: Gonzalez Wong
+    email: Angel.Gonzalez@uab.cat
+    affiliation: >-
+      Laboratori de Medicina Computacional, Unitat de Bioestadistica,
+      Facultat de Medicina, Universitat Autonoma de Barcelona
+version: 1.0.0
+license: MIT
+repository-code: "https://github.com/angelbioinf/ProteinColorBead"
+keywords:
+  - multiple sequence alignment
+  - protein
+  - physicochemical properties
+  - amino acids
+  - visualization
+  - bioinformatics
+# When the article is published, add date-released, a DOI (identifiers) and a
+# preferred-citation block, for example:
+# preferred-citation:
+#   type: article
+#   title: "<article title>"
+#   authors:
+#     - given-names: <given names>
+#       family-names: <family names>
+#   journal: "<journal>"
+#   year: <year>
+#   volume: <volume>
+#   start: <first page>
+#   doi: "<DOI>"

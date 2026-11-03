@@ -1,0 +1,33 @@
+import { PageShell, Block } from "@/components/layout/PageShell";
+import { ABOUT } from "@/config/about";
+
+export default function About() {
+  const a = ABOUT;
+  return (
+    <PageShell testId="about-page" eyebrow="About" title={a.projectName} intro={a.summary}>
+      <Block title="Author">
+        <ul className="space-y-2" data-testid="about-authors">
+          {a.authors.map((p) => (
+            <li key={p.name}><span className="font-semibold text-slate-900">{p.name}</span> <span className="text-slate-500">· {p.role}</span>{p.email && <span className="ml-2 text-xs text-slate-600">Email: <a href={`mailto:${p.email}`} className="font-mono text-blue-700 hover:underline" data-testid="about-author-email">{p.email}</a></span>}</li>
+          ))}
+        </ul>
+      </Block>
+      <Block title="Institutional affiliation">
+        <p data-testid="about-affiliation">
+          {a.affiliation.lines.map((l) => <span key={l} className="block">{l}</span>)}
+          <span className="block">Website: <a href={a.affiliation.url} target="_blank" rel="noopener noreferrer" className="text-blue-700 hover:underline" data-testid="about-affiliation-website">{a.affiliation.url}</a></span>
+        </p>
+      </Block>
+      <Block title="How to cite">
+        <p data-testid="about-citation">{a.citation}</p>
+        <pre className="overflow-x-auto rounded-md border border-slate-200 bg-slate-50 p-4 font-mono text-xs">{a.bibtex}</pre>
+      </Block>
+      <Block title="Acknowledgments">
+        <ul className="list-disc space-y-1 pl-5">{a.acknowledgments.map((x) => <li key={x}>{x}</li>)}</ul>
+      </Block>
+      <Block title="Contact">
+        <p className="text-sm"><a href={`mailto:${a.contact}`} className="font-mono text-blue-700 hover:underline" data-testid="about-contact-email">{a.contact}</a> <span className="font-mono text-xs text-slate-500" data-testid="about-version">· Version {a.version} · 2026</span></p>
+      </Block>
+    </PageShell>
+  );
+}

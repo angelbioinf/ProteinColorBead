@@ -1,0 +1,11 @@
+# Development-platform artefacts excluded from release copies (scripts/make_release_copy.sh, git archive)
+/.emergent/** export-ignore
+/memory/** export-ignore
+/test_reports/** export-ignore
+/tests/** export-ignore
+/test_result.md export-ignore
+/design_guidelines.json export-ignore
+/yarn.lock export-ignore
+/backend/requirements.txt export-ignore
+/backend/tests/yq_side_by_side.png export-ignore
+*.sh text eol=lf

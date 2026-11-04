@@ -1,6 +1,8 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { setupCanvas } from "@/lib/renderer";
 import { drawViewer, hitTest, viewerLayout } from "./viewerDraw";
+import { drawEditOverlay } from "./editOverlay";
+import { useEditInteractions } from "./editInteractions";
 import { ViewerTooltip } from "./ViewerTooltip";
 
 export const MIN_ZOOM = 0.1;
@@ -13,7 +15,7 @@ function selectionFrom(a, b, al) {
   return { r0: Math.min(a.r, b.r), r1: Math.max(a.r, b.r), c0: Math.min(a.c, b.c), c1: Math.max(a.c, b.c) };
 }
 
-export const AlignmentViewer = forwardRef(function AlignmentViewer({ alignment, spec, settings, selection, onSelect, zoom, onZoom }, ref) {
+export const AlignmentViewer = forwardRef(function AlignmentViewer({ alignment, spec, settings, selection, onSelect, zoom, onZoom, editMode = false, onEdit }, ref) {
   const scrollRef = useRef(null);
   const canvasRef = useRef(null);
   const anchorRef = useRef(null);
@@ -22,8 +24,18 @@ export const AlignmentViewer = forwardRef(function AlignmentViewer({ alignment, 
   const [size, setSize] = useState({ w: 0, h: 0 });
   const [hover, setHover] = useState(null);
   const layout = useMemo(() => viewerLayout(alignment, settings, zoom), [alignment, settings, zoom]);
+  const locate = (e) => {
+    const sc = scrollRef.current;
+    const rect = sc.getBoundingClientRect();
+    const mx = e.clientX - rect.left;
+    const my = e.clientY - rect.top;
+    if (mx > sc.clientWidth || my > sc.clientHeight) return null;
+    return hitTest(layout, alignment, mx, my, sc.scrollLeft, sc.scrollTop);
+  };
+  const edit = useEditInteractions({ alignment, layout, selection, onSelect, onEdit, locate, scrollRef });
+  const preview = editMode ? edit.preview : null;
   const stateRef = useRef({});
-  stateRef.current = { layout, alignment, spec, settings, selection, hover, size, zoom };
+  stateRef.current = { layout, alignment: preview?.al || alignment, spec, settings, selection: preview?.kind === "block" ? null : selection, hover, size, zoom, editMode, preview, rows: preview?.kind === "row" ? preview.rows : edit.selectedRows };
 
   const draw = useCallback(() => {
     cancelAnimationFrame(rafRef.current);
@@ -32,7 +44,9 @@ export const AlignmentViewer = forwardRef(function AlignmentViewer({ alignment, 
       const sc = scrollRef.current;
       if (!sc || !canvasRef.current || !st.size.w) return;
       const ctx = setupCanvas(canvasRef.current, st.size.w, st.size.h);
-      drawViewer(ctx, { w: sc.clientWidth, h: sc.clientHeight, sx: sc.scrollLeft, sy: sc.scrollTop, L: st.layout, al: st.alignment, spec: st.spec, s: st.settings, sel: st.selection, hover: st.hover });
+      const o = { w: sc.clientWidth, h: sc.clientHeight, sx: sc.scrollLeft, sy: sc.scrollTop, L: st.layout, al: st.alignment, spec: st.spec, s: st.settings, sel: st.selection, hover: st.hover };
+      drawViewer(ctx, o);
+      if (st.editMode) drawEditOverlay(ctx, { ...o, preview: st.preview, rows: st.rows });
     });
   }, []);
 
@@ -53,7 +67,8 @@ export const AlignmentViewer = forwardRef(function AlignmentViewer({ alignment, 
     }
   }, [layout]);
 
-  useEffect(draw, [draw, layout, alignment, spec, settings, selection, hover, size]);
+  useEffect(draw, [draw, layout, alignment, spec, settings, selection, hover, size, editMode, preview, edit.selectedRows]);
+  useEffect(() => { if (!editMode) { edit.cancel(); edit.clearRows(); } }, [editMode]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const zoomAt = useCallback((factor, mx, my) => {
     const { layout: L, zoom: z } = stateRef.current;
@@ -89,15 +104,6 @@ export const AlignmentViewer = forwardRef(function AlignmentViewer({ alignment, 
     },
   }), [zoomAt, onZoom, onSelect]);
 
-  const locate = (e) => {
-    const sc = scrollRef.current;
-    const rect = sc.getBoundingClientRect();
-    const mx = e.clientX - rect.left;
-    const my = e.clientY - rect.top;
-    if (mx > sc.clientWidth || my > sc.clientHeight) return null;
-    return hitTest(layout, alignment, mx, my, sc.scrollLeft, sc.scrollTop);
-  };
-
   const onMouseDown = (e) => {
     if (e.button !== 0) return;
     const h = locate(e);
@@ -112,16 +118,53 @@ export const AlignmentViewer = forwardRef(function AlignmentViewer({ alignment, 
   };
   const endDrag = () => (dragRef.current = null);
 
+  const [cursor, setCursor] = useState("default");
+  const onEditMove = (e) => {
+    if (edit.onPointerMove(e)) {
+      setHover(null);
+      return;
+    }
+    const h = locate(e);
+    setHover(h && h.zone === "grid" && h.inside ? h : null);
+    const residue = h && h.zone === "grid" && h.inside && alignment.sequences[h.r][h.c] !== "-";
+    setCursor(h?.zone === "label" ? "ns-resize" : e.shiftKey ? "crosshair" : residue ? "grab" : "default");
+  };
+  const onKeyDown = (e) => {
+    if (e.key !== "Escape") return;
+    if (editMode && edit.dragging()) edit.cancel();
+    else {
+      onSelect(null);
+      edit.clearRows();
+    }
+  };
+  useEffect(() => {
+    if (!editMode) return undefined;
+    const onEsc = (e) => {
+      if (e.key !== "Escape" || scrollRef.current?.parentElement?.contains(document.activeElement)) return;
+      if (edit.dragging()) edit.cancel();
+      else {
+        onSelect(null);
+        edit.clearRows();
+      }
+    };
+    window.addEventListener("keydown", onEsc);
+    return () => window.removeEventListener("keydown", onEsc);
+  }, [editMode, edit, onSelect]);
+  const handlers = editMode
+    ? { onPointerDown: edit.onPointerDown, onPointerMove: onEditMove, onPointerUp: edit.onPointerUp, onPointerCancel: edit.cancel, onContextMenu: (e) => e.preventDefault(), onMouseLeave: () => setHover(null) }
+    : { onMouseDown, onMouseMove, onMouseUp: endDrag, onMouseLeave: () => { endDrag(); setHover(null); } };
+
   return (
-    <div className="relative h-full w-full overflow-hidden" data-testid="alignment-viewer"
-      tabIndex={0} onKeyDown={(e) => e.key === "Escape" && onSelect(null)}>
+    <div className="relative h-full w-full overflow-hidden" data-testid="alignment-viewer" data-mode={editMode ? "edit" : "view"}
+      data-selected-rows={editMode ? edit.selectedRows.map((i) => alignment.ids[i]).join(",") : ""}
+      tabIndex={0} onKeyDown={onKeyDown}>
       <canvas ref={canvasRef} className="absolute left-0 top-0" data-testid="alignment-canvas" />
       <div ref={scrollRef} className="viewer-scroll absolute inset-0 overflow-auto" data-testid="alignment-scroll-container"
-        onScroll={draw} onMouseDown={onMouseDown} onMouseMove={onMouseMove} onMouseUp={endDrag}
-        onMouseLeave={() => { endDrag(); setHover(null); }}>
+        style={editMode ? { cursor: edit.dragging() ? "grabbing" : cursor, touchAction: "none" } : undefined}
+        onScroll={draw} {...handlers}>
         <div style={{ width: layout.contentW, height: layout.contentH }} />
       </div>
-      <ViewerTooltip hover={hover} alignment={alignment} spec={spec} width={size.w} numberingStart={Math.round(settings.numbering_start ?? 1)} />
+      {!preview && <ViewerTooltip hover={hover} alignment={alignment} spec={spec} width={size.w} numberingStart={Math.round(settings.numbering_start ?? 1)} />}
     </div>
   );
 });

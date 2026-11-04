@@ -1,3 +1,4 @@
+import { useDownloadEditedFasta } from "./EditBar";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Download, Loader2 } from "lucide-react";
@@ -26,7 +27,7 @@ const Choice = ({ value, label, note, group }) => (
 );
 
 export const ExportPanel = () => {
-  const { alignment, settings, selection } = useApp();
+  const { alignment, settings, selection, isEdited } = useApp();
   const [format, setFormat] = useState("png");
   const [dpi, setDpi] = useState(300);
   const [scope, setScope] = useState("full");
@@ -117,6 +118,20 @@ export const ExportPanel = () => {
         {busy ? "Rendering figure…" : `Export ${format.toUpperCase()}`}
       </Button>
       <p className="text-[11px] leading-relaxed text-slate-500">Figures are rendered on the server with Matplotlib using the same symbol geometry as the viewer.</p>
+      {isEdited && <EditedFastaSection />}
+    </div>
+  );
+};
+
+const EditedFastaSection = () => {
+  const download = useDownloadEditedFasta();
+  return (
+    <div className="space-y-2 border-t border-slate-200 pt-4" data-testid="export-edited-fasta-section">
+      <h3 className="font-mono text-[10.5px] uppercase tracking-[0.14em] text-slate-500">Alignment data</h3>
+      <p className="text-[11px] leading-relaxed text-slate-500">The figure above reflects your edited alignment. To keep the edited alignment itself, download it as aligned FASTA (your original file is not changed).</p>
+      <Button variant="outline" className="w-full" onClick={download} data-testid="export-download-edited-fasta-button">
+        <Download className="mr-2 h-4 w-4" /> Download edited FASTA
+      </Button>
     </div>
   );
 };

@@ -1,6 +1,7 @@
-import { FileText, Maximize, Minus, Plus, RotateCcw, Upload, X } from "lucide-react";
+import { FileText, Maximize, Minus, PencilRuler, Plus, RotateCcw, Upload, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useApp } from "@/context/AppContext";
+import { UnsavedBadge } from "./EditBar";
 
 const IconBtn = ({ testId, title, onClick, children, disabled }) => (
   <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-600 hover:text-blue-700" title={title} onClick={onClick} disabled={disabled} data-testid={testId}>
@@ -9,7 +10,7 @@ const IconBtn = ({ testId, title, onClick, children, disabled }) => (
 );
 
 export const WorkspaceToolbar = ({ viewerRef, zoom, onNewUpload }) => {
-  const { alignment, selection, setSelection, settings, updateSetting } = useApp();
+  const { alignment, selection, setSelection, settings, updateSetting, editMode, setEditMode } = useApp();
   const sel = selection;
   return (
     <div className="flex min-h-12 shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-slate-200 bg-white px-3 py-1.5 text-xs" data-testid="workspace-toolbar">
@@ -19,6 +20,15 @@ export const WorkspaceToolbar = ({ viewerRef, zoom, onNewUpload }) => {
         <span className="hidden font-mono text-slate-500 md:inline" data-testid="alignment-dimensions">
           {alignment.format} · {alignment.num_sequences} seq × {alignment.length} pos
         </span>
+        <UnsavedBadge />
+      </div>
+      <div className="flex rounded-md border border-slate-200 p-0.5" role="group" data-testid="mode-switch">
+        <button onClick={() => setEditMode(false)} data-testid="mode-view-button" aria-pressed={!editMode}
+          className={`rounded px-2.5 py-1 font-medium transition-colors ${!editMode ? "bg-slate-800 text-white" : "text-slate-600 hover:bg-slate-100"}`}>View</button>
+        <button onClick={() => setEditMode(true)} data-testid="mode-edit-button" aria-pressed={editMode}
+          className={`flex items-center gap-1 rounded px-2.5 py-1 font-medium transition-colors ${editMode ? "bg-amber-600 text-white" : "text-slate-600 hover:bg-slate-100"}`}>
+          <PencilRuler className="h-3.5 w-3.5" /> Edit alignment
+        </button>
       </div>
       <div className="ml-auto flex flex-wrap items-center gap-1">
         <IconBtn testId="zoom-out-button" title="Zoom out" onClick={() => viewerRef.current?.zoomBy(1 / 1.25)}><Minus className="h-4 w-4" /></IconBtn>
@@ -35,7 +45,7 @@ export const WorkspaceToolbar = ({ viewerRef, zoom, onNewUpload }) => {
             <button onClick={() => setSelection(null)} className="ml-1 rounded hover:bg-blue-100" title="Clear selection" data-testid="clear-selection-button"><X className="h-3.5 w-3.5" /></button>
           </span>
         ) : (
-          <span className="hidden font-mono text-slate-400 lg:inline">drag to select · ctrl+wheel to zoom</span>
+          <span className="hidden font-mono text-slate-400 lg:inline">{editMode ? "shift+drag to select" : "drag to select"} · ctrl+wheel to zoom</span>
         )}
         <div className="mx-2 h-5 w-px bg-slate-200" />
         <Button variant="outline" size="sm" className="h-8 text-xs" onClick={onNewUpload} data-testid="new-upload-button">

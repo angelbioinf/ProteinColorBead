@@ -31,7 +31,7 @@ const Row = ({ k, v }) => <tr className="border-b border-slate-100"><td classNam
 export default function Documentation() {
   return (
     <PageShell testId="documentation-page" eyebrow="Documentation" title="Using the visualizer"
-      intro="Supported formats, alignment requirements, viewer controls, export options and common errors.">
+      intro="Supported formats, alignment requirements, viewer and edit controls, export options and common errors.">
       <Block title="1. Supported input formats" id="formats">
         <table className="w-full text-sm"><tbody>
           <Row k=".fasta  .fa  .faa" v="Aligned FASTA. Headers start with '>'; the first word is the sequence identifier." />
@@ -44,7 +44,7 @@ export default function Documentation() {
       </Block>
       <Block title="2. Alignment requirements" id="requirements">
         <ul className="list-disc space-y-1 pl-5">
-          <li>Sequences must be <b>pre-aligned</b>. The tool never realigns and never inserts internal gaps.</li>
+          <li>Sequences must be <b>pre-aligned</b>. ProteinColorBead does not automatically realign sequences or insert gaps during alignment loading. However, users can manually adjust residue positions and gap placement in Edit Alignment mode. Editing operations preserve amino acid identities and sequence order, and do not automatically introduce new alignment columns.</li>
           <li><b>Unequal lengths</b> (FASTA/PIR): shorter sequences are completed with <b>terminal gaps</b>. By default the missing positions are added at the C-terminus, and the workspace shows a notice offering N-terminal padding instead. To set N-terminal gaps per sequence explicitly, add <code className="font-mono text-xs">nterm_gaps=K</code> to the header (e.g. <code className="font-mono text-xs">&gt;seq2 nterm_gaps=3</code>). The remaining missing positions are then added at the C-terminus. Block formats (Clustal, Stockholm, MSF) must already have equal lengths.</li>
           <li>Protein alphabet only. Lowercase letters are converted to uppercase, '.' is treated as a gap, and a trailing '*' is removed.</li>
           <li>Recommended scale: 20–200 sequences and up to 2,000 positions. Hard limits: 30 MB per file, 20,000 sequences, 100,000 positions, 40 million alignment characters in total. Export size limits are separate (see Export).</li>
@@ -62,26 +62,47 @@ export default function Documentation() {
           <Row k="Hover" v="Tooltip with residue identity, sequence name, alignment position, residue number and properties." />
         </tbody></table>
         <p>Only the residues visible in the viewport are drawn, so 200 × 2,000 alignments stay responsive.</p>
+        <p>These controls describe View mode. In Edit Alignment mode, dragging moves residues and rows instead, and Shift + drag selects a block (see <a className="text-blue-700 hover:underline" href="#edit-controls" data-testid="docs-edit-controls-link">Edit controls</a>).</p>
       </Block>
-      <Block title="4. Figure customization" id="customization">
+      <Block title="4. Edit controls" id="edit-controls">
+        <table className="w-full text-sm" data-testid="edit-controls-table"><tbody>
+          <Row k="Edit alignment" v="Switch from viewing to manually editing the alignment." />
+          <Row k="Drag residue" v="Drag an amino acid symbol horizontally across available gaps to adjust its alignment position. It cannot cross another residue and stops at the last valid position." />
+          <Row k="Shift + drag" v="Draw a rectangular selection around residues and gaps, including regions spanning multiple sequences." />
+          <Row k="Drag selected block" v="Move selected residues together while preserving their relative positions and internal gaps. All selected rows move by the same number of columns, or not at all." />
+          <Row k="Reorder rows" v="Drag a sequence identifier or row handle vertically to change the sequence display order without modifying its residues." />
+          <Row k="Select rows" v="On sequence identifiers or row handles: Ctrl + click (⌘ + click on macOS) adds or removes a row; Shift + click selects a consecutive range of rows. Esc clears the row selection." />
+          <Row k="Move selected rows" v="Drag any selected identifier or row handle vertically to move all selected complete rows together. Their relative order, residues and gap patterns are preserved; non-consecutive rows are grouped together at the drop position. Residues are never transferred between sequences." />
+          <Row k="Auto-scroll" v="Automatically scroll the alignment when dragging or extending a selection near the viewport edges." />
+          <Row k="Undo / Redo" v="Undo or restore previous manual editing operations (Ctrl + Z / Ctrl + Shift + Z)." />
+          <Row k="Restore original" v="Discard manual alignment edits and restore the original uploaded alignment." />
+          <Row k="Download edited FASTA" v="Download the manually edited alignment, preserving residue identities, gap positions, sequence identifiers, and row order." />
+          <Row k="View" v="Return to the standard visualizer to inspect and export the edited alignment." />
+        </tbody></table>
+        <p>Gaps are passive positions and are not dragged themselves. No alignment columns are inserted automatically, and amino acid identities and the residue order within each sequence never change. ProteinColorBead does not realign or optimize alignments automatically.</p>
+      </Block>
+      <Block title="5. Figure customization" id="customization">
         <p>Symbol size, horizontal and vertical spacing, residue letter size, font family, label size, numbering interval, background colour, and cell size or figure dimensions all apply to both the viewer and the export. Colours and shapes are fixed by the method and cannot be changed. <b>Reset to scientific defaults</b> restores the reference parameters.</p>
       </Block>
-      <Block title="5. Export" id="export">
+      <Block title="6. Export" id="export">
         <table className="w-full text-sm"><tbody>
           <Row k="PNG" v="Raster image at 150, 300 or 600 DPI, or a custom value from 50 to 1200. The DPI is stored in the file metadata." />
           <Row k="SVG" v="Vector graphics. Residue letters are outlines; identifiers and numbers are editable text." />
           <Row k="PDF" v="Vector PDF with embedded TrueType fonts, ready for journal submission." />
           <Row k="Region" v="Complete alignment or the current selection. Position numbers keep the original alignment coordinates." />
           <Row k="Content" v="Exported figures contain only the alignment: symbols, sequence identifiers and position numbers, with no legend." />
+          <Row k="Edited FASTA" v="Alignment data, not a figure: the current edited alignment as aligned FASTA (Download Edited FASTA)." />
         </tbody></table>
         <p>Limits: 200,000 residues per PNG/PDF export, 100,000 per SVG, 200 megapixels per PNG. For larger alignments, export regions.</p>
+        <p>In addition to exporting figures as PNG, SVG, or PDF, users can download a manually edited alignment in FASTA format using <b>Download Edited FASTA</b>. The downloaded file preserves the edited gap positions, amino acid sequences, sequence identifiers, and current row order. Figure exports reflect the currently displayed alignment, including any manual edits.</p>
+        <p>PNG, SVG and PDF are visualization figure formats; FASTA is the editable sequence alignment data format. Downloading a figure does not save the edited alignment: use Download Edited FASTA to keep it. The edited file is saved under a new name (<code className="font-mono text-xs">name_edited.fasta</code>), so the original uploaded FASTA is never overwritten.</p>
       </Block>
-      <Block title="6. Common errors" id="errors">
+      <Block title="7. Common errors" id="errors">
         <table className="w-full text-sm" data-testid="common-errors-table"><tbody>
           {ERRORS.map(([k, v]) => <Row key={k} k={k} v={v} />)}
         </tbody></table>
       </Block>
-      <Block title="7. HTTP API" id="api">
+      <Block title="8. HTTP API" id="api">
         <Code>{`GET  /api/symbols                symbol specification (geometry, colours, properties)
 POST /api/alignment/parse         multipart 'file' → {ids, sequences, length, format, warnings}
 POST /api/alignment/parse-text    {text, filename}

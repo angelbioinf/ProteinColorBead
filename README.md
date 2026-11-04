@@ -14,6 +14,7 @@ The same symbol specification drives both the interactive browser viewer and the
 - **Customization:** symbol size, horizontal and vertical spacing, sequence connector line (gray, black or none), font family, residue letter size, sequence label size, sequence identifiers, position numbering (interval and start value), background colour, transparent export background, cell size and figure width/height.
 - **Property Colour Visibility:** the colours of four property categories (negatively ionizable, positively ionizable, sulfur-containing, polar uncharged) can be switched off individually. Switched-off residues keep their shape and size and are drawn white with a black outline and letter.
 - **Publication export (Matplotlib):** PNG (50–1200 DPI), SVG (editable text) and PDF (embedded TrueType fonts), for the whole alignment or a selected region.
+- **Alignment editor (Edit alignment mode):** manual, column-based editing on the ProteinColorBead symbols. Drag single residues through gaps, move rectangular blocks (Shift+drag to select, one or several rows) rigidly with their internal gaps, and reorder rows by dragging identifiers. Residues never cross other residues, no columns are inserted, and every operation is validated, undoable and reversible (Restore original). The edited alignment is used by the viewer and figure exports and can be downloaded as aligned FASTA. No automatic realignment is performed.
 - **Documentation pages:** methodology and symbol legend, user documentation, about and privacy pages.
 - **No database, no user accounts.** The backend is stateless.
 
@@ -134,6 +135,8 @@ pip install -r requirements-dev.txt
 RATE_LIMIT_PER_MINUTE=100000 EXPORT_RATE_LIMIT_PER_MINUTE=100000 uvicorn server:app --port 8001 &
 REACT_APP_BACKEND_URL=http://127.0.0.1:8001 python -m pytest -q -n 0 tests
 cd .. && scripts/check_deployment.sh http://127.0.0.1:8001
+# alignment editor engine (frontend unit tests)
+cd frontend && CI=true yarn test --watchAll=false
 ```
 
 See docs/DEPLOYMENT.md (section "Testing an installation") for details.

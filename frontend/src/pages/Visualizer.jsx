@@ -10,6 +10,7 @@ import { ExportPanel } from "@/components/msa/ExportPanel";
 import { WorkspaceToolbar } from "@/components/msa/WorkspaceToolbar";
 import { LegendStrip } from "@/components/msa/LegendGrid";
 import { PaddingNotice } from "@/components/msa/PaddingNotice";
+import { EditBar } from "@/components/msa/EditBar";
 
 function EmptyWorkspace({ spec }) {
   return (
@@ -30,7 +31,7 @@ function SidePanel({ children, className = "" }) {
 }
 
 export default function Visualizer() {
-  const { spec, specError, alignment, settings, selection, setSelection } = useApp();
+  const { spec, specError, alignment, settings, selection, setSelection, editMode, applyEdit, dirty } = useApp();
   const viewerRef = useRef(null);
   const [zoom, setZoom] = useState(1);
   const [uploadOpen, setUploadOpen] = useState(false);
@@ -42,6 +43,7 @@ export default function Visualizer() {
   return (
     <div className="flex flex-col bg-slate-50 lg:h-[calc(100vh-3.5rem)]" data-testid="visualizer-workspace">
       <WorkspaceToolbar viewerRef={viewerRef} zoom={zoom} onNewUpload={() => setUploadOpen(true)} />
+      {editMode && <EditBar />}
       <PaddingNotice />
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
         <SidePanel className="order-2 border-t lg:order-1 lg:w-[290px] lg:border-r lg:border-t-0">
@@ -56,14 +58,17 @@ export default function Visualizer() {
         </SidePanel>
         <section className="order-1 h-[65vh] min-w-0 flex-none bg-white lg:order-2 lg:h-auto lg:flex-1" style={{ background: settings.background }}>
           <AlignmentViewer ref={viewerRef} alignment={alignment} spec={spec} settings={settings} selection={selection}
-            onSelect={setSelection} zoom={zoom} onZoom={setZoom} />
+            onSelect={setSelection} zoom={zoom} onZoom={setZoom} editMode={editMode} onEdit={applyEdit} />
         </section>
       </div>
       <Dialog open={uploadOpen} onOpenChange={setUploadOpen}>
         <DialogContent className="max-w-2xl" data-testid="upload-dialog">
           <DialogHeader>
             <DialogTitle>Load a new alignment</DialogTitle>
-            <DialogDescription>The current alignment will be replaced. Figure settings are kept.</DialogDescription>
+            <DialogDescription>
+              The current alignment will be replaced. Figure settings are kept.
+              {dirty && <span className="mt-1 block font-medium text-amber-700" data-testid="upload-unsaved-warning">Your alignment edits have not been downloaded as FASTA and will be lost.</span>}
+            </DialogDescription>
           </DialogHeader>
           <UploadZone compact onLoaded={() => { setUploadOpen(false); setZoom(1); }} />
         </DialogContent>

@@ -475,7 +475,7 @@ RATE_LIMIT_PER_MINUTE=100000 EXPORT_RATE_LIMIT_PER_MINUTE=100000 uvicorn server:
 REACT_APP_BACKEND_URL=http://127.0.0.1:8001 python -m pytest -q -n 0 tests
 ```
 
-Expected result: all tests pass (199 at the time of writing).
+Expected result: all tests pass (203 at the time of writing).
 
 ---
 

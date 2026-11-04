@@ -8,8 +8,8 @@ import { StaticAlignment } from "@/components/msa/StaticAlignment";
 import { LegendStrip } from "@/components/msa/LegendGrid";
 
 const STEPS = [
-  ["01", "Upload", "Provide a pre-aligned protein MSA in FASTA, PIR or MSA format. The alignment is validated but never realigned."],
-  ["02", "Inspect", "Scroll, zoom and select regions in a viewport-rendered canvas. Hover any residue for its physicochemical profile."],
+  ["01", "Upload", "Provide a pre-aligned protein MSA in FASTA, PIR or MSA format. The alignment is validated and displayed without realignment."],
+  ["02", "Inspect", "Scroll, zoom and select regions in a viewport-rendered canvas. Hover any residue for its physicochemical profile. Sequence order and residue positions can be adjusted manually in the interactive editor."],
   ["03", "Publish", "Export the full alignment or a selected region as PNG (300/600 DPI), SVG or PDF rendered with Matplotlib."],
 ];
 

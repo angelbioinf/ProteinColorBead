@@ -1,6 +1,7 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { setupCanvas } from "@/lib/renderer";
 import { drawViewer, hitTest, viewerLayout } from "./viewerDraw";
+import { drawWrapped, hitTestWrapped, wrappedLayout } from "./viewerWrapped";
 import { drawEditOverlay } from "./editOverlay";
 import { useEditInteractions } from "./editInteractions";
 import { ViewerTooltip } from "./ViewerTooltip";
@@ -23,14 +24,19 @@ export const AlignmentViewer = forwardRef(function AlignmentViewer({ alignment, 
   const rafRef = useRef(0);
   const [size, setSize] = useState({ w: 0, h: 0 });
   const [hover, setHover] = useState(null);
-  const layout = useMemo(() => viewerLayout(alignment, settings, zoom), [alignment, settings, zoom]);
+  // Edit mode always uses the continuous layout; the wrapped preference in settings is kept for View mode.
+  const wrapped = !editMode && settings.layout === "wrapped";
+  const layout = useMemo(() => {
+    const base = viewerLayout(alignment, settings, zoom);
+    return wrapped ? wrappedLayout(base, alignment, settings) : base;
+  }, [alignment, settings, zoom, wrapped]);
   const locate = (e) => {
     const sc = scrollRef.current;
     const rect = sc.getBoundingClientRect();
     const mx = e.clientX - rect.left;
     const my = e.clientY - rect.top;
     if (mx > sc.clientWidth || my > sc.clientHeight) return null;
-    return hitTest(layout, alignment, mx, my, sc.scrollLeft, sc.scrollTop);
+    return (layout.wrapped ? hitTestWrapped : hitTest)(layout, alignment, mx, my, sc.scrollLeft, sc.scrollTop);
   };
   const edit = useEditInteractions({ alignment, layout, selection, onSelect, onEdit, locate, scrollRef });
   const preview = editMode ? edit.preview : null;
@@ -45,7 +51,7 @@ export const AlignmentViewer = forwardRef(function AlignmentViewer({ alignment, 
       if (!sc || !canvasRef.current || !st.size.w) return;
       const ctx = setupCanvas(canvasRef.current, st.size.w, st.size.h);
       const o = { w: sc.clientWidth, h: sc.clientHeight, sx: sc.scrollLeft, sy: sc.scrollTop, L: st.layout, al: st.alignment, spec: st.spec, s: st.settings, sel: st.selection, hover: st.hover };
-      drawViewer(ctx, o);
+      (st.layout.wrapped ? drawWrapped : drawViewer)(ctx, o);
       if (st.editMode) drawEditOverlay(ctx, { ...o, preview: st.preview, rows: st.rows });
     });
   }, []);
@@ -62,7 +68,7 @@ export const AlignmentViewer = forwardRef(function AlignmentViewer({ alignment, 
     const sc = scrollRef.current;
     if (a && sc) {
       sc.scrollLeft = a.col * layout.cellW - (a.mx - layout.labelW);
-      sc.scrollTop = a.row * layout.cellH - (a.my - layout.rulerH);
+      sc.scrollTop = a.fy !== undefined ? a.fy * layout.contentH - a.my : a.row * layout.cellH - (a.my - layout.rulerH);
       anchorRef.current = null;
     }
   }, [layout]);
@@ -75,7 +81,8 @@ export const AlignmentViewer = forwardRef(function AlignmentViewer({ alignment, 
     const sc = scrollRef.current;
     const next = clampZoom(z * factor);
     if (next === z) return;
-    anchorRef.current = { col: (sc.scrollLeft + mx - L.labelW) / L.cellW, row: (sc.scrollTop + my - L.rulerH) / L.cellH, mx, my };
+    anchorRef.current = { col: (sc.scrollLeft + mx - L.labelW) / L.cellW, row: (sc.scrollTop + my - L.rulerH) / L.cellH, mx, my,
+      fy: L.wrapped ? (sc.scrollTop + my) / L.contentH : undefined };
     onZoom(next);
   }, [onZoom]);
 
@@ -155,7 +162,8 @@ export const AlignmentViewer = forwardRef(function AlignmentViewer({ alignment, 
     : { onMouseDown, onMouseMove, onMouseUp: endDrag, onMouseLeave: () => { endDrag(); setHover(null); } };
 
   return (
-    <div className="relative h-full w-full overflow-hidden" data-testid="alignment-viewer" data-mode={editMode ? "edit" : "view"}
+    <div className="relative h-full w-full overflow-hidden" data-testid="alignment-viewer" data-mode={editMode ? "edit" : "view"} data-layout={layout.wrapped ? "wrapped" : "continuous"}
+      data-blocks={layout.wrapped ? layout.blocks.length : 1}
       data-selected-rows={editMode ? edit.selectedRows.map((i) => alignment.ids[i]).join(",") : ""}
       tabIndex={0} onKeyDown={onKeyDown}>
       <canvas ref={canvasRef} className="absolute left-0 top-0" data-testid="alignment-canvas" />

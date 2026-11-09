@@ -2,10 +2,10 @@ import { drawGroups, neutralSet, pushPoint } from "@/lib/renderer";
 import { fontCss } from "@/lib/settings";
 
 export const BASE_UNIT_PX = 36; // 1 pt == 1 px at 100% zoom (cell = 36 pt in the reference figure)
-const CONNECTOR_COLORS = { gray: "#808080", black: "#000000" };
-const CONNECTOR_LINE_PT = 0.5;
-const LABEL_FONT = '"IBM Plex Sans", "Helvetica Neue", Arial, sans-serif';
-const MONO = '"IBM Plex Mono", Menlo, monospace';
+export const CONNECTOR_COLORS = { gray: "#808080", black: "#000000" };
+export const CONNECTOR_LINE_PT = 0.5;
+export const LABEL_FONT = '"IBM Plex Sans", "Helvetica Neue", Arial, sans-serif';
+export const MONO = '"IBM Plex Mono", Menlo, monospace';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 let measureCtx;
 
@@ -34,13 +34,13 @@ export function hitTest(L, al, mx, my, sx, sy) {
   return { zone, inside, mx, my, r: clamp(r, 0, al.num_sequences - 1), c: clamp(c, 0, al.length - 1) };
 }
 
-function tickStep(interval, cellW) {
+export function tickStep(interval, cellW) {
   const mults = [1, 2, 5, 10, 20, 50, 100, 200, 500];
   for (const m of mults) if (interval * m * cellW >= 42) return interval * m;
   return interval * 1000;
 }
 
-function truncate(ctx, text, maxW) {
+export function truncate(ctx, text, maxW) {
   if (ctx.measureText(text).width <= maxW) return text;
   let t = text;
   while (t.length > 1 && ctx.measureText(`${t}…`).width > maxW) t = t.slice(0, -1);

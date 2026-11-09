@@ -9,6 +9,7 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { useApp } from "@/context/AppContext";
 import { downloadBlob, exportFigure, extractError } from "@/lib/api";
 import { estimateFigure } from "@/lib/settings";
+import { estimateWrapped } from "@/lib/wrap";
 
 const FORMATS = [
   { v: "png", label: "PNG", note: "Raster" },
@@ -42,8 +43,11 @@ export const ExportPanel = () => {
   const useSel = scope === "selection" && selection;
   const rows = useSel ? selection.r1 - selection.r0 + 1 : alignment.num_sequences;
   const cols = useSel ? selection.c1 - selection.c0 + 1 : alignment.length;
-  const est = estimateFigure(rows, cols, settings);
+  const wrapped = settings.layout === "wrapped";
+  const est = wrapped ? estimateWrapped(rows, cols, settings) : estimateFigure(rows, cols, settings);
   const tooLarge = format === "png" && est.width * dpi * est.height * dpi > MAX_MEGAPIXELS * 1e6;
+  const cellLimit = format === "svg" ? 100000 : 200000;
+  const tooManyCells = rows * cols > cellLimit;
 
   const run = async () => {
     setBusy(true);
@@ -106,11 +110,18 @@ export const ExportPanel = () => {
       <div className="rounded-md border border-slate-200 bg-white p-3 font-mono text-[11px] text-slate-600" data-testid="export-estimate">
         <div>Plot area ≈ {est.width.toFixed(1)} × {est.height.toFixed(1)} in</div>
         {format === "png" && <div>≈ {Math.round(est.width * dpi).toLocaleString()} × {Math.round(est.height * dpi).toLocaleString()} px</div>}
+        {wrapped && <div data-testid="export-wrapped-info">Wrapped: {est.blocks} block{est.blocks === 1 ? "" : "s"} of up to {Math.min(settings.block_columns, cols)} columns</div>}
+        {wrapped && format === "pdf" && <div data-testid="export-pdf-pages">{est.pages === null ? "One block exceeds the 200 in PDF page limit" : est.pages === 1 ? "Single PDF page" : `${est.pages} PDF pages (whole blocks per page)`}</div>}
         <div className="mt-1 text-slate-400">+ labels</div>
       </div>
       {tooLarge && (
         <p className="rounded-md border border-amber-200 bg-amber-50 p-2.5 text-[11px] leading-relaxed text-amber-800" data-testid="export-size-warning">
           This PNG would exceed the {MAX_MEGAPIXELS} MP server limit. Reduce the cell size (Customize → Figure), lower the DPI, export a region, or use PDF/SVG.
+        </p>
+      )}
+      {tooManyCells && (
+        <p className="rounded-md border border-amber-200 bg-amber-50 p-2.5 text-[11px] leading-relaxed text-amber-800" data-testid="export-cells-warning">
+          This region has {(rows * cols).toLocaleString()} residues; the {format.toUpperCase()} limit is {cellLimit.toLocaleString()}. Select a smaller region (rows or positions) and export it separately.
         </p>
       )}
       <Button className="w-full bg-blue-600 hover:bg-blue-700" onClick={run} disabled={busy || (scope === "selection" && !selection)} data-testid="export-figure-button">

@@ -8,6 +8,7 @@ import matplotlib
 
 matplotlib.use("Agg")
 import numpy as np  # noqa: E402
+from matplotlib.backends.backend_pdf import PdfPages  # noqa: E402
 from matplotlib.collections import LineCollection, PathCollection  # noqa: E402
 from matplotlib.figure import Figure  # noqa: E402
 from matplotlib.font_manager import FontProperties  # noqa: E402
@@ -30,7 +31,10 @@ DEFAULT_SETTINGS = {
     "show_numbering": True, "numbering_interval": 10, "numbering_start": 1, "background": "#FFFFFF",
     "transparent": False, "cell_inches": 0.5, "fig_width": None, "fig_height": None,
     "connector_line": "gray", "hidden_colors": [],
+    "layout": "continuous", "block_columns": 60,
 }
+WRAP_GAP = 0.5  # vertical white space between consecutive wrapped blocks (units)
+PDF_MAX_PAGE_IN = 200.0  # largest page side supported by common PDF viewers
 
 
 class RenderError(Exception):
@@ -179,6 +183,8 @@ def render_alignment(ids, seqs, col_offset=0, settings=None, fmt="png", dpi=300)
             f"The export region contains {n * length:,} residues; the {fmt.upper()} limit is {limit:,}. "
             "Select a smaller region (rows or positions) and export it separately."
         )
+    if s["layout"] == "wrapped":
+        return _render_wrapped(ids, seqs, col_offset, s, fmt, dpi)
     hs, vs, scale = s["h_spacing"], s["v_spacing"], s["symbol_scale"]
     pad = max(0.75, 0.65 * scale)
     wu = (length - 1) * hs + 2 * pad
@@ -247,6 +253,127 @@ def render_alignment(ids, seqs, col_offset=0, settings=None, fmt="png", dpi=300)
         buf = io.BytesIO()
         fig.savefig(buf, format=fmt, dpi=dpi, bbox_inches="tight", pad_inches=0.15,
                     facecolor=bg, transparent=s["transparent"])
+    return buf.getvalue()
+
+
+def wrap_blocks(length, width):
+    """Consecutive, non-overlapping 0-based [start, end) column intervals covering the alignment."""
+    w = max(1, int(width))
+    return [(a, min(a + w, length)) for a in range(0, length, w)]
+
+
+def wrapped_geometry(n, length, s):
+    """Wrapped layout in figure units; mirrored by frontend lib/wrap.js estimateWrapped."""
+    pad = max(0.75, 0.65 * s["symbol_scale"])
+    bw = min(max(1, int(s["block_columns"])), length)
+    header = 1.6 * s["label_size"] / PT_PER_UNIT
+    ruler = (0.85 * s["label_size"] * 1.3 + 5) / PT_PER_UNIT if s["show_numbering"] else 0.0
+    block_h = header + ruler + (n - 1) * s["v_spacing"] + 2 * pad
+    return {"pad": pad, "bw": bw, "header": header, "ruler": ruler, "block_h": block_h,
+            "wu": (bw - 1) * s["h_spacing"] + 2 * pad}
+
+
+def _stack_height(g, nblocks):
+    return nblocks * g["block_h"] + (nblocks - 1) * WRAP_GAP
+
+
+def _wrapped_figure(ids, seqs, blocks, first, s, g, unit_in, k):
+    """One figure holding `blocks` stacked vertically, each with its column-range header and repeated identifiers."""
+    n = len(seqs)
+    hs, vs, pad = s["h_spacing"], s["v_spacing"], g["pad"]
+    hu = _stack_height(g, len(blocks))
+    label_pt = s["label_size"] * k
+    fig = Figure(figsize=(g["wu"] * unit_in, hu * unit_in))
+    bg = "none" if s["transparent"] else s["background"]
+    fig.patch.set_facecolor(bg)
+    ax = fig.add_axes([0, 0, 1, 1])
+    ax.set_facecolor(bg)
+    ax.set_xlim(-pad, (g["bw"] - 1) * hs + pad)
+    ax.set_ylim(0, hu)
+    ax.axis("off")
+    groups = defaultdict(list)
+    segs, ticks = [], []
+    for b, (a, e) in enumerate(blocks):
+        top = hu - b * (g["block_h"] + WRAP_GAP)
+        ruler_y = top - g["header"] - g["ruler"]
+        y0 = ruler_y - pad
+        ax.text(-pad, top - g["header"] / 2, f"Columns {first + a}\u2013{first + e - 1}", ha="left", va="center",
+                fontsize=label_pt, family=s["font_family"], fontweight="bold")
+        for i, seq in enumerate(seqs):
+            y = y0 - i * vs
+            for j, ch in enumerate(seq[a:e]):
+                groups[ch].append((j * hs, y))
+            if e - a > 1:
+                segs.append([(0.0, y), ((e - a - 1) * hs, y)])
+            if s["show_labels"]:
+                ax.annotate(ids[i], (-pad, y), xytext=(-4 * k, 0), textcoords="offset points", ha="right",
+                            va="center_baseline", fontsize=label_pt, family=s["font_family"])
+        if s["show_numbering"]:
+            step = max(1, int(s["numbering_interval"]))
+            for j in range(e - a):
+                if (first + a + j) % step == 0 or j == 0:
+                    ticks.append([(j * hs, ruler_y), (j * hs, ruler_y + 3 / PT_PER_UNIT)])
+                    ax.text(j * hs, ruler_y + 5 / PT_PER_UNIT, str(first + a + j), ha="center", va="bottom",
+                            fontsize=label_pt * 0.85, family=s["font_family"])
+    if s["connector_line"] in CONNECTOR_COLORS and segs:
+        lc = LineCollection(segs, colors=CONNECTOR_COLORS[s["connector_line"]], linewidths=CONNECTOR_LINE_PT * k, capstyle="butt", zorder=0.5)
+        lc.set_clip_on(False)
+        ax.add_collection(lc, autolim=False)
+    if ticks:
+        tc = LineCollection(ticks, colors="#000000", linewidths=0.5 * k, capstyle="butt")
+        tc.set_clip_on(False)
+        ax.add_collection(tc, autolim=False)
+    neutral = neutral_residues(s["hidden_colors"])
+    _draw_symbols(ax, groups, s["symbol_scale"], k, neutral)
+    _draw_letters(ax, groups, s["font_size"] / PT_PER_UNIT, s["font_family"], neutral)
+    return fig
+
+
+def _render_wrapped(ids, seqs, col_offset, s, fmt, dpi):
+    n, length = len(seqs), len(seqs[0])
+    g = wrapped_geometry(n, length, s)
+    blocks = wrap_blocks(length, s["block_columns"])
+    hu = _stack_height(g, len(blocks))
+    unit_in = s["cell_inches"]
+    if s["fig_width"] and s["fig_height"]:
+        unit_in = min(s["fig_width"] / g["wu"], s["fig_height"] / hu)
+    elif s["fig_width"]:
+        unit_in = s["fig_width"] / g["wu"]
+    elif s["fig_height"]:
+        unit_in = s["fig_height"] / hu
+    k = unit_in * 72 / PT_PER_UNIT
+    label_in = (max(len(i) for i in ids) * 0.62 * s["label_size"] * k / 72) if s["show_labels"] else 0
+    width_in = g["wu"] * unit_in + label_in + 0.4
+    if fmt == "png":
+        pixels = width_in * dpi * (hu * unit_in + 0.4) * dpi
+        if pixels > MAX_EXPORT_PIXELS:
+            raise RenderError(
+                f"The wrapped PNG would be about {pixels / 1e6:,.0f} megapixels (limit {MAX_EXPORT_PIXELS / 1e6:,.0f}). "
+                "Lower the DPI or cell size, change Columns per block, export a smaller region, or use SVG/PDF."
+            )
+    first = int(s["numbering_start"]) + col_offset
+    rc = {"svg.fonttype": "none", "pdf.fonttype": 42, "font.family": s["font_family"]}
+    save = {"bbox_inches": "tight", "pad_inches": 0.15, "facecolor": "none" if s["transparent"] else s["background"], "transparent": s["transparent"]}
+    buf = io.BytesIO()
+    with matplotlib.rc_context(rc):
+        if fmt != "pdf" or hu * unit_in + 0.4 <= PDF_MAX_PAGE_IN:
+            _wrapped_figure(ids, seqs, blocks, first, s, g, unit_in, k).savefig(buf, format=fmt, dpi=dpi, **save)
+            return buf.getvalue()
+        # Multi-page PDF: whole blocks (header + rows) per page, never split; symbols are not shrunk.
+        if width_in > PDF_MAX_PAGE_IN:
+            raise RenderError(
+                f"Each wrapped block is about {width_in:.0f} in wide, beyond the {PDF_MAX_PAGE_IN:.0f} in PDF page limit. "
+                "Reduce Columns per block or the cell size, or export SVG."
+            )
+        per_page = int(((PDF_MAX_PAGE_IN - 0.4) / unit_in + WRAP_GAP) // (g["block_h"] + WRAP_GAP))
+        if per_page < 1:
+            raise RenderError(
+                f"A single wrapped block is about {g['block_h'] * unit_in:.0f} in tall, beyond the {PDF_MAX_PAGE_IN:.0f} in PDF page limit. "
+                "Reduce the cell size, export fewer sequences (select rows), or export SVG."
+            )
+        with PdfPages(buf) as pdf:
+            for p in range(0, len(blocks), per_page):
+                pdf.savefig(_wrapped_figure(ids, seqs, blocks[p:p + per_page], first, s, g, unit_in, k), **save)
     return buf.getvalue()
 
 

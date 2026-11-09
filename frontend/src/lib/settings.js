@@ -16,6 +16,8 @@ export const DEFAULT_SETTINGS = {
   cell_inches: 0.5,
   fig_width: null,
   fig_height: null,
+  layout: "continuous",
+  block_columns: 60,
 };
 
 const FONT_CSS = {

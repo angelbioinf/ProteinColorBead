@@ -83,6 +83,11 @@ export default function Documentation() {
       </Block>
       <Block title="5. Figure customization" id="customization">
         <p>Symbol size, horizontal and vertical spacing, residue letter size, font family, label size, numbering interval, background colour, and cell size or figure dimensions all apply to both the viewer and the export. Colours and shapes are fixed by the method and cannot be changed. <b>Reset to scientific defaults</b> restores the reference parameters.</p>
+        <table className="w-full text-sm" data-testid="customization-table"><tbody>
+          <Row k="Alignment layout" v="Choose Continuous or Wrapped visualization. Wrapped mode displays the alignment as vertically stacked blocks, with a configurable number of columns per block and a column-range header for each block." />
+          <Row k="Columns per block" v="Set the number of alignment columns displayed in each wrapped block, including gaps. The default is 60." />
+        </tbody></table>
+        <p>Wrapped mode is available in View mode and in PNG, SVG, and PDF exports, while Edit Alignment mode retains the Continuous layout. Wrapping changes only the arrangement of columns: symbols, spacing, sequence order and column numbers are unchanged. A wrapped PDF taller than 200 in (the page limit of common PDF viewers) is split into several pages, each holding complete blocks with their headers.</p>
       </Block>
       <Block title="6. Export" id="export">
         <table className="w-full text-sm"><tbody>

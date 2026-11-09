@@ -9,12 +9,40 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useApp } from "@/context/AppContext";
 import { FONT_OPTIONS } from "@/lib/settings";
+import { BLOCK_COLUMNS_MAX, BLOCK_COLUMNS_MIN, clampBlockColumns } from "@/lib/wrap";
 
 const CONNECTOR_OPTIONS = [
   ["gray", "Gray 50%", "#808080"],
   ["black", "Black", "#000000"],
   ["none", "None", "transparent"],
 ];
+
+const LAYOUT_OPTIONS = [
+  ["continuous", "Continuous"],
+  ["wrapped", "Wrapped"],
+];
+
+const LayoutControls = ({ s, set, editMode }) => (
+  <div className="space-y-3" data-testid="alignment-layout-controls">
+    <div className="grid grid-cols-2 gap-1.5" role="radiogroup" data-testid="alignment-layout-options">
+      {LAYOUT_OPTIONS.map(([v, label]) => (
+        <button key={v} role="radio" aria-checked={s.layout === v} onClick={() => set("layout", v)} data-testid={`alignment-layout-option-${v}`}
+          className={`rounded-md border px-2 py-1.5 text-[11px] transition-colors ${s.layout === v ? "border-blue-500 bg-blue-50 text-blue-700" : "border-slate-200 bg-white text-slate-700 hover:border-slate-300"}`}>
+          {label}
+        </button>
+      ))}
+    </div>
+    {s.layout === "wrapped" && (
+      <NumberRow id="block-columns" label="Columns per block" value={s.block_columns} step={1} min={BLOCK_COLUMNS_MIN}
+        onChange={(v) => set("block_columns", clampBlockColumns(v))} />
+    )}
+    {s.layout === "wrapped" && (
+      <p className="text-[11px] leading-relaxed text-slate-500" data-testid="alignment-layout-note">
+        {editMode ? "Edit Alignment mode uses the Continuous layout; Wrapped returns in View mode." : `Alignment columns per block, including gaps (${BLOCK_COLUMNS_MIN}–${BLOCK_COLUMNS_MAX}). Also applies to PNG, SVG and PDF exports.`}
+      </p>
+    )}
+  </div>
+);
 
 const COLOR_GROUP_OPTIONS = [
   ["negative", "Negatively ionizable (D, E)"],
@@ -80,9 +108,12 @@ const NumberRow = ({ id, label, value, placeholder, onChange, step = 0.1, min = 
 };
 
 export const SettingsPanel = () => {
-  const { settings: s, updateSetting: set, resetSettings } = useApp();
+  const { settings: s, updateSetting: set, resetSettings, editMode } = useApp();
   return (
     <div className="space-y-7" data-testid="settings-panel">
+      <Section title="Alignment layout">
+        <LayoutControls s={s} set={set} editMode={editMode} />
+      </Section>
       <Section title="Symbols">
         <SliderRow id="symbol-scale" label="Symbol size" value={s.symbol_scale} min={0.3} max={2.5} step={0.05} unit="×" onChange={(v) => set("symbol_scale", v)} />
         <SliderRow id="h-spacing" label="Horizontal spacing" value={s.h_spacing} min={0.5} max={3} step={0.05} unit="×" onChange={(v) => set("h_spacing", v)} />

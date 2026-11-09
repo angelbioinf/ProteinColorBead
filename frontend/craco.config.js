@@ -47,5 +47,8 @@ module.exports = {
       return webpackConfig;
     },
   },
+  jest: {
+    configure: { moduleNameMapper: { "^@/(.*)$": "<rootDir>/src/$1" } },
+  },
   devServer: (devServerConfig) => makeDevServerV5Compatible(devServerConfig),
 };

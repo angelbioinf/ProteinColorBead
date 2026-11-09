@@ -22,6 +22,14 @@ export default function About() {
         <p data-testid="about-citation">{a.citation}</p>
         <pre className="overflow-x-auto rounded-md border border-slate-200 bg-slate-50 p-4 font-mono text-xs">{a.bibtex}</pre>
       </Block>
+      <Block title="License">
+        <div className="space-y-2" data-testid="about-license">
+          <p>ProteinColorBead is distributed under the MIT License.</p>
+          <p>Copyright © 2026 Angel Gonzalez Wong.<span className="block">Developed at the Universitat Autònoma de Barcelona (UAB).</span></p>
+          <p>The MIT License permits the use, modification and redistribution of the software, provided that the original copyright and license notices are retained.</p>
+          <p><a href="/license" className="text-blue-700 hover:underline" data-testid="about-license-link">View full MIT License</a></p>
+        </div>
+      </Block>
       <Block title="Acknowledgments">
         <ul className="list-disc space-y-1 pl-5">{a.acknowledgments.map((x) => <li key={x}>{x}</li>)}</ul>
       </Block>

@@ -9,6 +9,7 @@ import Methodology from "@/pages/Methodology";
 import Documentation from "@/pages/Documentation";
 import About from "@/pages/About";
 import Privacy from "@/pages/Privacy";
+import License from "@/pages/License";
 
 function App() {
   return (
@@ -22,6 +23,7 @@ function App() {
             <Route path="/docs" element={<Documentation />} />
             <Route path="/about" element={<About />} />
             <Route path="/privacy" element={<Privacy />} />
+            <Route path="/license" element={<License />} />
             <Route path="*" element={<Home />} />
           </Route>
         </Routes>

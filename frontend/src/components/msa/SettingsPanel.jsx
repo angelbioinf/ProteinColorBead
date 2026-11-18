@@ -147,6 +147,12 @@ export const SettingsPanel = () => {
         <SliderRow id="font-size" label="Residue letter size" value={s.font_size} min={3} max={24} step={0.5} unit=" pt" onChange={(v) => set("font_size", v)} />
         <SliderRow id="label-size" label="Sequence label size" value={s.label_size} min={3} max={30} step={0.5} unit=" pt" onChange={(v) => set("label_size", v)} />
       </Section>
+      <Section title="Property Barcode">
+        <SwitchRow id="show-property-track" label="Show Property Barcode" checked={!!s.show_property_track} onChange={(v) => set("show_property_track", v)} />
+        <p className="text-[11px] leading-relaxed text-slate-500" data-testid="property-track-note">
+          Composition of each column by symbol category, including gaps, drawn beneath the alignment and included in exports.
+        </p>
+      </Section>
       <Section title="Labels & numbering">
         <SwitchRow id="show-labels" label="Sequence identifiers" checked={s.show_labels} onChange={(v) => set("show_labels", v)} />
         <SwitchRow id="show-numbering" label="Position numbering" checked={s.show_numbering} onChange={(v) => set("show_numbering", v)} />

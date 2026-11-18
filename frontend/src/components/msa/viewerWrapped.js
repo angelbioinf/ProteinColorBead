@@ -4,6 +4,7 @@ import { drawGroups, neutralSet, pushPoint } from "@/lib/renderer";
 import { fontCss } from "@/lib/settings";
 import { blockHeader, clampBlockColumns, wrapBlocks } from "@/lib/wrap";
 import { CONNECTOR_COLORS, CONNECTOR_LINE_PT, LABEL_FONT, MONO, tickStep, truncate } from "./viewerDraw";
+import { drawTrack, drawTrackLabel } from "./propertyTrack";
 
 const HEADER_H = 26;
 const RULER_H = 22;
@@ -15,7 +16,7 @@ export function wrappedLayout(base, al, s) {
   const blocks = wrapBlocks(al.length, B);
   const bRulerH = s.show_numbering ? RULER_H : 0;
   const gridTop = HEADER_H + bRulerH;
-  const blockH = gridTop + al.num_sequences * base.cellH + GAP_H;
+  const blockH = gridTop + al.num_sequences * base.cellH + (base.trackH ? base.trackGap + base.trackH : 0) + GAP_H;
   return { ...base, wrapped: true, rulerH: 0, B, blocks, bRulerH, gridTop, blockH,
     contentW: base.labelW + B * base.cellW + 12, contentH: blocks.length * blockH + 12 - GAP_H };
 }
@@ -29,6 +30,10 @@ export function hitTestWrapped(L, al, mx, my, sx, sy) {
   const cb = Math.floor((mx - L.labelW + sx) / L.cellW);
   const rr = Math.floor(yb / L.cellH);
   const zone = mx < L.labelW ? (yb < 0 ? "corner" : "label") : yb < 0 ? "ruler" : "grid";
+  const yt = yb - al.num_sequences * L.cellH - L.trackGap;
+  if (L.trackH && yt >= 0 && yt < L.trackH) {
+    return { zone: mx >= L.labelW && cb >= 0 && a + cb < e ? "track" : "corner", inside: false, mx, my, b, r: al.num_sequences - 1, c: clamp(a + cb, a, e - 1) };
+  }
   if (yb >= al.num_sequences * L.cellH) return { zone: "corner", inside: false, mx, my, b, r: al.num_sequences - 1, c: clamp(a + cb, a, e - 1) };
   const inside = cb >= 0 && a + cb < e && rr >= 0 && rr < al.num_sequences;
   return { zone, inside, mx, my, b, r: clamp(rr, 0, al.num_sequences - 1), c: clamp(a + cb, a, e - 1) };
@@ -75,8 +80,6 @@ function drawBlockChrome(ctx, o, b, top, cb0, cb1, X) {
   }
   ctx.stroke();
   ctx.restore();
-  ctx.fillStyle = "#E2E8F0";
-  ctx.fillRect(L.labelW, y0 + L.bRulerH - 1, w - L.labelW, 1);
 }
 
 function drawBlockLabels(ctx, o, top, r0, r1, Y) {
@@ -100,6 +103,7 @@ function drawBlockLabels(ctx, o, top, r0, r1, Y) {
   }
   ctx.fillStyle = "#E2E8F0";
   ctx.fillRect(L.labelW - 1, top + L.gridTop, 1, al.num_sequences * L.cellH);
+  if (o.counts && L.trackH) drawTrackLabel(ctx, top + L.gridTop + al.num_sequences * L.cellH + L.trackGap, L.trackH, L.labelPx);
 }
 
 export function drawWrapped(ctx, o) {
@@ -153,6 +157,15 @@ export function drawWrapped(ctx, o) {
     }
   }
   drawGroups(ctx, groups, spec, { u, scale: s.symbol_scale, fontPx: (s.font_size / spec.pt_per_unit) * u, fontCss: fontCss(s.font_family), neutral: neutralSet(spec, s.hidden_colors) });
+  if (o.counts && L.trackH) {
+    for (const { b, top } of visible) {
+      const [a, e] = blocks[b];
+      const y = top + gridTop + al.num_sequences * cellH + L.trackGap;
+      if (y > h || y + L.trackH < 0) continue;
+      drawTrack(ctx, { counts: o.counts, n: al.num_sequences, first: cb0, last: Math.min(cb1, e - a - 1), offset: a, X, y, cellW, trackH: L.trackH, u,
+        hoverC: hover?.zone === "track" && hover.b === b ? hover.c : null });
+    }
+  }
   for (const { b, Y } of visible) {
     const [a, e] = blocks[b];
     if (sel && sel.c1 >= a && sel.c0 < e) {
@@ -184,7 +197,5 @@ export function drawWrapped(ctx, o) {
   if (cur.top < 0) {
     const sticky = Math.min(0, cur.top + blockH - GAP_H - gridTop);
     drawBlockChrome(ctx, o, cur.b, sticky, cb0, cb1, X);
-    ctx.fillStyle = "#E2E8F0";
-    ctx.fillRect(0, sticky + gridTop - 1, w, 1);
   }
 }

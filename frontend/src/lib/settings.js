@@ -1,3 +1,6 @@
+import { TRACK_GAP, TRACK_H } from "./composition";
+
+
 export const DEFAULT_SETTINGS = {
   symbol_scale: 1,
   h_spacing: 0.95,
@@ -18,6 +21,7 @@ export const DEFAULT_SETTINGS = {
   fig_height: null,
   layout: "continuous",
   block_columns: 60,
+  show_property_track: false,
 };
 
 const FONT_CSS = {
@@ -35,7 +39,7 @@ export const fontCss = (family) => FONT_CSS[family] || FONT_CSS["DejaVu Sans"];
 export function estimateFigure(rows, cols, s) {
   const pad = Math.max(0.75, 0.65 * s.symbol_scale);
   const wu = (cols - 1) * s.h_spacing + 2 * pad;
-  const hu = (rows - 1) * s.v_spacing + 2 * pad;
+  const hu = (rows - 1) * s.v_spacing + 2 * pad + (s.show_property_track ? TRACK_GAP + TRACK_H : 0);
   let unit = s.cell_inches;
   if (s.fig_width && s.fig_height) unit = Math.min(s.fig_width / wu, s.fig_height / hu);
   else if (s.fig_width) unit = s.fig_width / wu;

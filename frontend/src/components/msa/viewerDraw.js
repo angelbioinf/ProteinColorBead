@@ -1,5 +1,6 @@
 import { drawGroups, neutralSet, pushPoint } from "@/lib/renderer";
 import { fontCss } from "@/lib/settings";
+import { drawTrack, drawTrackLabel, trackDims } from "./propertyTrack";
 
 export const BASE_UNIT_PX = 36; // 1 pt == 1 px at 100% zoom (cell = 36 pt in the reference figure)
 export const CONNECTOR_COLORS = { gray: "#808080", black: "#000000" };
@@ -23,12 +24,19 @@ export function viewerLayout(al, s, zoom) {
     labelW = Math.min(Math.ceil(m) + 28, 340);
   }
   const rulerH = s.show_numbering ? 30 : 0;
-  return { u, cellW, cellH, labelPx, labelW, rulerH, contentW: labelW + al.length * cellW + 12, contentH: rulerH + al.num_sequences * cellH + 12 };
+  const { trackGap, trackH } = trackDims(s, u);
+  return { u, cellW, cellH, labelPx, labelW, rulerH, trackGap, trackH, contentW: labelW + al.length * cellW + 12,
+    contentH: rulerH + al.num_sequences * cellH + (trackH ? trackGap + trackH : 0) + 12 };
 }
 
 export function hitTest(L, al, mx, my, sx, sy) {
   const c = Math.floor((mx - L.labelW + sx) / L.cellW);
   const r = Math.floor((my - L.rulerH + sy) / L.cellH);
+  const yt = my - L.rulerH + sy - al.num_sequences * L.cellH - L.trackGap;
+  if (L.trackH && my >= L.rulerH && yt >= 0 && yt < L.trackH) {
+    const zone = mx >= L.labelW && c >= 0 && c < al.length ? "track" : "corner";
+    return { zone, inside: false, mx, my, r: al.num_sequences - 1, c: clamp(c, 0, al.length - 1) };
+  }
   const zone = mx < L.labelW ? (my < L.rulerH ? "corner" : "label") : my < L.rulerH ? "ruler" : "grid";
   const inside = c >= 0 && c < al.length && r >= 0 && r < al.num_sequences;
   return { zone, inside, mx, my, r: clamp(r, 0, al.num_sequences - 1), c: clamp(c, 0, al.length - 1) };
@@ -154,10 +162,16 @@ export function drawViewer(ctx, o) {
     ctx.lineWidth = 1;
     ctx.strokeRect(X(hover.c) - cellW / 2 + 0.5, Y(hover.r) - cellH / 2 + 0.5, cellW - 1, cellH - 1);
   }
+  const trackY = rulerH + al.num_sequences * cellH + L.trackGap - sy;
+  const trackVisible = o.counts && L.trackH && trackY < h && trackY + L.trackH > rulerH;
+  if (trackVisible) {
+    drawTrack(ctx, { counts: o.counts, n: al.num_sequences, first: c0, last: c1, X, y: trackY, cellW, trackH: L.trackH, u, hoverC: hover?.zone === "track" ? hover.c : null });
+  }
   ctx.restore();
 
   if (rulerH) drawRuler(ctx, o, c0, c1, X);
   if (labelW) drawLabels(ctx, o, r0, r1, Y);
+  if (labelW && trackVisible && trackY + L.trackH / 2 > rulerH) drawTrackLabel(ctx, trackY, L.trackH, L.labelPx);
   if (labelW && rulerH) {
     ctx.fillStyle = "#F8FAFC";
     ctx.fillRect(0, 0, labelW, rulerH);

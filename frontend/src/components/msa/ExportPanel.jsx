@@ -110,6 +110,7 @@ export const ExportPanel = () => {
       <div className="rounded-md border border-slate-200 bg-white p-3 font-mono text-[11px] text-slate-600" data-testid="export-estimate">
         <div>Plot area ≈ {est.width.toFixed(1)} × {est.height.toFixed(1)} in</div>
         {format === "png" && <div>≈ {Math.round(est.width * dpi).toLocaleString()} × {Math.round(est.height * dpi).toLocaleString()} px</div>}
+        {settings.show_property_track && <div data-testid="export-track-info">Property Barcode: composition of the {rows} exported sequence{rows === 1 ? "" : "s"} × {cols} column{cols === 1 ? "" : "s"}</div>}
         {wrapped && <div data-testid="export-wrapped-info">Wrapped: {est.blocks} block{est.blocks === 1 ? "" : "s"} of up to {Math.min(settings.block_columns, cols)} columns</div>}
         {wrapped && format === "pdf" && <div data-testid="export-pdf-pages">{est.pages === null ? "One block exceeds the 200 in PDF page limit" : est.pages === 1 ? "Single PDF page" : `${est.pages} PDF pages (whole blocks per page)`}</div>}
         <div className="mt-1 text-slate-400">+ labels</div>

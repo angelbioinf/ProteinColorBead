@@ -1,0 +1,61 @@
+"""Physicochemical Property Barcode (Property Barcode): per-column composition by ProteinColorBead symbol category (mirrored by frontend lib/composition.js).
+
+Each sequence contributes exactly one observation per column (one residue or one gap). Every residue belongs to exactly
+one category; polar uncharged residues count once but are drawn as two equal red and blue halves.
+"""
+import math
+
+from .symbols import COLOR_GROUPS, COLORS, GAP_CHAR
+
+OTHER_FILL = "#D9D9D9"
+OUTLINE_COLOR = "#4D4D4D"  # hatch lines of the "other" segment
+WHITE_OUTLINE_COLOR = "#D9D9D9"  # only white (hydrophobic) segments are outlined, so they stay visible on white
+WHITE_OUTLINE_PT = 0.25
+CATEGORIES = [
+    # key, label, members, fill colours (two colours = equal halves)
+    ("hydrophobic", "Hydrophobic", "AVILF", [COLORS["white"]]),
+    ("negative", "Negatively ionizable", "".join(COLOR_GROUPS["negative"]), [COLORS["red"]]),
+    ("positive", "Positively ionizable", "".join(COLOR_GROUPS["positive"]), [COLORS["blue"]]),
+    ("sulfur", "Sulfur-containing", "".join(COLOR_GROUPS["sulfur"]), [COLORS["yellow"]]),
+    ("polar", "Polar uncharged", "".join(COLOR_GROUPS["polar"]), [COLORS["red"], COLORS["blue"]]),
+    ("special", "Backbone-special", "PG", [COLORS["black"]]),
+    ("gap", "Gaps", GAP_CHAR, [COLORS["gray"]]),
+    ("other", "Other / non-standard", "", [OTHER_FILL]),
+]
+OTHER = len(CATEGORIES) - 1
+CODE = {ch: i for i, (_, _, members, _) in enumerate(CATEGORIES) for ch in members}
+
+
+def category_of(ch):
+    return CATEGORIES[CODE.get(ch, OTHER)][0]
+
+
+def column_counts(seqs):
+    """counts[j][k] = number of sequences whose column j falls in category k."""
+    counts = [[0] * len(CATEGORIES) for _ in range(len(seqs[0]) if seqs else 0)]
+    for seq in seqs:
+        for j, ch in enumerate(seq):
+            counts[j][CODE.get(ch, OTHER)] += 1
+    return counts
+
+
+def format_pct(count, n):
+    """Percentage of all included sequences (gaps included), half-up rounded to one decimal, as shown in the browser."""
+    return f"{(math.floor(1000 * count / n + 0.5) / 10 if n else 0):g}%"
+
+
+def column_segments(col_counts):
+    """Stacked segments (start, end, colour, hatched) as exact fractions of the bar; boundaries are cumulative counts / n."""
+    n = sum(col_counts)
+    out, cum = [], 0
+    for k, (_, _, _, fills) in enumerate(CATEGORIES):
+        c = col_counts[k]
+        if not c or not n:
+            continue
+        if len(fills) == 2:
+            out.append((cum / n, (cum + c / 2) / n, fills[0], False))
+            out.append(((cum + c / 2) / n, (cum + c) / n, fills[1], False))
+        else:
+            out.append((cum / n, (cum + c) / n, fills[0], k == OTHER))
+        cum += c
+    return out

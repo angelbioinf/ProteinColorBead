@@ -1,6 +1,6 @@
 # ProteinColorBead
 
-ProteinColorBead is a web application for the visualization of **pre-aligned** protein multiple sequence alignments (MSA). Each amino acid is drawn as a symbol whose **shape, size and colour** encode overlapping physicochemical properties (hydrophobic, aromatic, sulfur-containing, negatively or positively ionizable, polar uncharged, special backbone residues), in the manner of overlapping regions of a Venn diagram. The application never realigns sequences: it displays the alignment exactly as provided.
+ProteinColorBead is a web application for the visualization of **pre-aligned** protein multiple sequence alignments (MSA). Each amino acid is drawn as a symbol whose **shape, size and colour** encode overlapping physicochemical properties (hydrophobic, aromatic, sulfur-containing, negatively or positively ionizable, polar uncharged, special backbone residues), in the manner of overlapping regions of a Venn diagram. 
 
 The same symbol specification drives both the interactive browser viewer and the Matplotlib publication export, so the figure you download has the same geometry as what you see on screen.
 
@@ -11,12 +11,14 @@ The same symbol specification drives both the interactive browser viewer and the
 - **Input formats:** FASTA, PIR, Clustal, Stockholm and MSF (file extensions `.fasta`, `.fa`, `.faa`, `.pir`, `.msa`, `.aln`), by file upload or by pasting text. Up to 30 MB per file (configurable).
 - **Validation and terminal gap padding:** sequences of unequal length in FASTA/PIR are completed with terminal gaps (C-terminal by default, N-terminal optional). Internal gaps are never inserted.
 - **Interactive viewer:** canvas-based, viewport-rendered viewer for large alignments, with zoom, scrolling, residue tooltips and rectangular region selection.
-- **Customization:** symbol size, horizontal and vertical spacing, sequence connector line (gray, black or none), font family, residue letter size, sequence label size, sequence identifiers, position numbering (interval and start value), background colour, transparent export background, cell size and figure width/height.
-- **Property Colour Visibility:** the colours of four property categories (negatively ionizable, positively ionizable, sulfur-containing, polar uncharged) can be switched off individually. Switched-off residues keep their shape and size and are drawn white with a black outline and letter.
-- **Publication export (Matplotlib):** PNG (50–1200 DPI), SVG (editable text) and PDF (embedded TrueType fonts), for the whole alignment or a selected region.
-- **Alignment editor (Edit alignment mode):** manual, column-based editing on the ProteinColorBead symbols. Drag single residues through gaps, move rectangular blocks (Shift+drag to select, one or several rows) rigidly with their internal gaps, and reorder rows by dragging identifiers. Residues never cross other residues, no columns are inserted, and every operation is validated, undoable and reversible (Restore original). The edited alignment is used by the viewer and figure exports and can be downloaded as aligned FASTA. No automatic realignment is performed.
-- **Documentation pages:** methodology and symbol legend, user documentation, about and privacy pages.
-- **No database, no user accounts.** The backend is stateless.
+- **Physicochemical symbol representation:** each amino acid is represented by a symbol whose shape, size and colour encode physicochemical properties according to the ProteinColorBead classification. The same scientific symbol specifications are used for on-screen visualization and publication-quality exports.
+- **Customization:** symbol size, horizontal and vertical spacing, sequence connector line (gray, black or none), font family, residue letter size, sequence label size, sequence identifiers, position numbering (interval and start value), background colour, transparent export background, cell size and figure width/height. Display long alignments as vertically stacked blocks of consecutive alignment columns, with a configurable number of columns per block (60 by default). Each block retains its original alignment-column numbering. 
+- **Property Colour Visibility:** the colours of four property categories (negatively ionizable, positively ionizable, sulfur-containing and polar uncharged) can be switched off individually. Switched-off residues retain their shape and size and are displayed in white with a black outline and residue letter. This visual setting does not alter the underlying Property Barcode composition statistics.
+- **Physicochemical Property Barcode:** optionally display a compact, colour-coded composition barcode beneath each alignment column. Each barcode represents the relative frequencies of ProteinColorBead symbol categories, including gaps (grey) and non-standard residues (separately distinguished). Polar uncharged residues contribute equally to red and blue graphical segments without double-counting. The barcode updates automatically when the alignment is edited, supports Continuous and Wrapped layouts, and can be included in PNG, SVG and PDF exports. Enable it using Show Property Barcode.
+- **Alignment editor (Edit alignment mode):** manually refine an existing alignment by dragging individual residues horizontally through available gaps, move rectangular blocks of residues (Shift+drag to select, one or several rows) while preserving their internal gap structure. Residues never cross other residues, no columns are inserted, and every operation is validated, undoable and reversible (Restore original). Multiple rows can be selected using Ctrl/Cmd-click or Shift-click. Editing operations support Undo, Redo and Restore Original Alignment. The edited alignment is reflected in the viewer and exported figures and can be downloaded as aligned FASTA. No automatic sequence realignment is performed.
+- **Publication-quality exports:** export the complete alignment or a selected region as PNG (50–1200 DPI), SVG (editable text) or PDF (embedded TrueType fonts). Exports reflect the current edited alignment, selected layout and optional Property Barcode.
+- **Documentation pages:** methodology and symbol legend, visualizer documentation, About, Privacy and MIT License pages.
+- **Self-hosting:** deployment options include institutional Linux servers and Docker-based installations. No database or user accounts are required; the backend is stateless.
 
 ## Architecture
 
@@ -91,9 +93,12 @@ Then open <http://localhost:8080>.
 
 1. Open **MSA Visualizer**.
 2. Upload an aligned FASTA (or PIR, Clustal, Stockholm, MSF) file, paste the alignment, or load a demonstration alignment.
-3. Explore the alignment in the viewer (zoom, scroll, hover for residue details, drag to select a region).
-4. Adjust the figure in the **Customize** panel.
-5. Export the whole alignment or the selected region as **PNG, SVG or PDF**.
+3. Explore the alignment in the viewer (zoom, scroll, hover for residue details, drag to select a region). Choose between Continuous and Wrapped Alignment to display long alignments in a single continuous view or in consecutive blocks of columns.
+4. Optionally enable Show Property Barcode to visualize the physicochemical symbol composition of each alignment column, including gaps and non-standard residues.
+5. Use Edit alignment to manually move residues or blocks, reorder sequences, and refine the alignment without automatic realignment. Use Undo, Redo or Restore Original Alignment as needed.
+6. Adjust symbol appearance, spacing, labels, numbering and figure settings in the customization controls.
+7. Export the whole alignment or the selected region as **PNG, SVG or PDF**. The exported figure reflects the current alignment edits, layout and Property Barcode settings.
+8. If the alignment has been edited, download the modified sequences as aligned FASTA when needed.
 
 ## Deployment and institutional self-hosting
 

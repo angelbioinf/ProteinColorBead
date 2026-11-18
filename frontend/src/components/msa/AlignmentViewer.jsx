@@ -5,6 +5,8 @@ import { drawWrapped, hitTestWrapped, wrappedLayout } from "./viewerWrapped";
 import { drawEditOverlay } from "./editOverlay";
 import { useEditInteractions } from "./editInteractions";
 import { ViewerTooltip } from "./ViewerTooltip";
+import { TrackTooltip } from "./TrackTooltip";
+import { columnCounts, updateCounts } from "@/lib/composition";
 
 export const MIN_ZOOM = 0.1;
 export const MAX_ZOOM = 4;
@@ -40,8 +42,13 @@ export const AlignmentViewer = forwardRef(function AlignmentViewer({ alignment, 
   };
   const edit = useEditInteractions({ alignment, layout, selection, onSelect, onEdit, locate, scrollRef });
   const preview = editMode ? edit.preview : null;
+  // Property Barcode counts always follow the displayed alignment; drag previews update only the rows that changed.
+  const trackOn = !!settings.show_property_track;
+  const baseCounts = useMemo(() => (trackOn ? columnCounts(alignment.sequences, alignment.length) : null), [trackOn, alignment]);
+  const counts = useMemo(() => (baseCounts && preview?.al && preview.al !== alignment ? updateCounts(baseCounts, alignment, preview.al) : baseCounts),
+    [baseCounts, preview, alignment]);
   const stateRef = useRef({});
-  stateRef.current = { layout, alignment: preview?.al || alignment, spec, settings, selection: preview?.kind === "block" ? null : selection, hover, size, zoom, editMode, preview, rows: preview?.kind === "row" ? preview.rows : edit.selectedRows };
+  stateRef.current = { counts, layout, alignment: preview?.al || alignment, spec, settings, selection: preview?.kind === "block" ? null : selection, hover, size, zoom, editMode, preview, rows: preview?.kind === "row" ? preview.rows : edit.selectedRows };
 
   const draw = useCallback(() => {
     cancelAnimationFrame(rafRef.current);
@@ -50,7 +57,7 @@ export const AlignmentViewer = forwardRef(function AlignmentViewer({ alignment, 
       const sc = scrollRef.current;
       if (!sc || !canvasRef.current || !st.size.w) return;
       const ctx = setupCanvas(canvasRef.current, st.size.w, st.size.h);
-      const o = { w: sc.clientWidth, h: sc.clientHeight, sx: sc.scrollLeft, sy: sc.scrollTop, L: st.layout, al: st.alignment, spec: st.spec, s: st.settings, sel: st.selection, hover: st.hover };
+      const o = { w: sc.clientWidth, h: sc.clientHeight, sx: sc.scrollLeft, sy: sc.scrollTop, L: st.layout, al: st.alignment, spec: st.spec, s: st.settings, sel: st.selection, hover: st.hover, counts: st.counts };
       (st.layout.wrapped ? drawWrapped : drawViewer)(ctx, o);
       if (st.editMode) drawEditOverlay(ctx, { ...o, preview: st.preview, rows: st.rows });
     });
@@ -73,7 +80,7 @@ export const AlignmentViewer = forwardRef(function AlignmentViewer({ alignment, 
     }
   }, [layout]);
 
-  useEffect(draw, [draw, layout, alignment, spec, settings, selection, hover, size, editMode, preview, edit.selectedRows]);
+  useEffect(draw, [draw, layout, alignment, spec, settings, selection, hover, size, editMode, preview, edit.selectedRows, counts]);
   useEffect(() => { if (!editMode) { edit.cancel(); edit.clearRows(); } }, [editMode]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const zoomAt = useCallback((factor, mx, my) => {
@@ -114,13 +121,13 @@ export const AlignmentViewer = forwardRef(function AlignmentViewer({ alignment, 
   const onMouseDown = (e) => {
     if (e.button !== 0) return;
     const h = locate(e);
-    if (!h || h.zone === "corner" || (h.zone === "grid" && !h.inside)) return;
+    if (!h || h.zone === "corner" || h.zone === "track" || (h.zone === "grid" && !h.inside)) return;
     dragRef.current = h;
     onSelect(selectionFrom(h, h, alignment));
   };
   const onMouseMove = (e) => {
     const h = locate(e);
-    setHover(h && h.zone === "grid" && !dragRef.current ? h : null);
+    setHover(h && (h.zone === "grid" || h.zone === "track") && !dragRef.current ? h : null);
     if (dragRef.current && h && e.buttons & 1) onSelect(selectionFrom(dragRef.current, h, alignment));
   };
   const endDrag = () => (dragRef.current = null);
@@ -132,7 +139,7 @@ export const AlignmentViewer = forwardRef(function AlignmentViewer({ alignment, 
       return;
     }
     const h = locate(e);
-    setHover(h && h.zone === "grid" && h.inside ? h : null);
+    setHover(h && ((h.zone === "grid" && h.inside) || h.zone === "track") ? h : null);
     const residue = h && h.zone === "grid" && h.inside && alignment.sequences[h.r][h.c] !== "-";
     setCursor(h?.zone === "label" ? "ns-resize" : e.shiftKey ? "crosshair" : residue ? "grab" : "default");
   };
@@ -172,6 +179,7 @@ export const AlignmentViewer = forwardRef(function AlignmentViewer({ alignment, 
         onScroll={draw} {...handlers}>
         <div style={{ width: layout.contentW, height: layout.contentH }} />
       </div>
+      {!preview && <TrackTooltip hover={hover} counts={counts} n={alignment.num_sequences} width={size.w} numberingStart={Math.round(settings.numbering_start ?? 1)} length={alignment.length} />}
       {!preview && <ViewerTooltip hover={hover} alignment={alignment} spec={spec} width={size.w} numberingStart={Math.round(settings.numbering_start ?? 1)} />}
     </div>
   );

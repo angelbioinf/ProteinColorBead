@@ -1,4 +1,5 @@
 // Wrapped alignment layout helpers; mirror backend msa_core/render.py (wrap_blocks, wrapped_geometry).
+import { TRACK_GAP, TRACK_H } from "./composition";
 export const BLOCK_COLUMNS_MIN = 5;
 export const BLOCK_COLUMNS_MAX = 1000;
 const PT_PER_UNIT = 36;
@@ -26,7 +27,7 @@ export function estimateWrapped(rows, cols, s) {
   const nb = Math.ceil(cols / bw);
   const header = (1.6 * s.label_size) / PT_PER_UNIT;
   const ruler = s.show_numbering ? (0.85 * s.label_size * 1.3 + 5) / PT_PER_UNIT : 0;
-  const blockH = header + ruler + (rows - 1) * s.v_spacing + 2 * pad;
+  const blockH = header + ruler + (rows - 1) * s.v_spacing + 2 * pad + (s.show_property_track ? TRACK_GAP + TRACK_H : 0);
   const wu = (bw - 1) * s.h_spacing + 2 * pad;
   const hu = nb * blockH + (nb - 1) * WRAP_GAP;
   let unit = s.cell_inches;

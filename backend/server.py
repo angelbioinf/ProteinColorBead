@@ -83,6 +83,7 @@ class ExportSettings(BaseModel):
     fig_height: Optional[float] = Field(None, ge=0.5, le=200)
     layout: Literal["continuous", "wrapped"] = "continuous"
     block_columns: int = Field(60, ge=5, le=1000)
+    show_property_track: bool = False
 
     @field_validator("font_family")
     @classmethod

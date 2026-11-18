@@ -1,6 +1,7 @@
 """Matplotlib publication renderer implementing the reference Venn symbol geometry."""
 import io
 import math
+import threading
 from collections import defaultdict
 from functools import lru_cache
 
@@ -9,13 +10,14 @@ import matplotlib
 matplotlib.use("Agg")
 import numpy as np  # noqa: E402
 from matplotlib.backends.backend_pdf import PdfPages  # noqa: E402
-from matplotlib.collections import LineCollection, PathCollection  # noqa: E402
+from matplotlib.collections import LineCollection, PathCollection, PolyCollection  # noqa: E402
 from matplotlib.figure import Figure  # noqa: E402
 from matplotlib.font_manager import FontProperties  # noqa: E402
 from matplotlib.patches import PathPatch  # noqa: E402
 from matplotlib.path import Path  # noqa: E402
 from matplotlib.textpath import TextPath  # noqa: E402
 
+from .composition import OTHER_FILL, OUTLINE_COLOR, WHITE_OUTLINE_COLOR, WHITE_OUTLINE_PT, column_counts, column_segments  # noqa: E402
 from .config import MAX_EXPORT_CELLS, MAX_EXPORT_PIXELS  # noqa: E402
 from .symbols import (  # noqa: E402
     COLORS, GAP_CHAR, GAP_SYMBOL, LEGEND_ORDER, NEUTRAL_GEOMETRY, PT_PER_UNIT, RESIDUES, UNKNOWN_FONT_COLOR, neutral_residues,
@@ -31,8 +33,14 @@ DEFAULT_SETTINGS = {
     "show_numbering": True, "numbering_interval": 10, "numbering_start": 1, "background": "#FFFFFF",
     "transparent": False, "cell_inches": 0.5, "fig_width": None, "fig_height": None,
     "connector_line": "gray", "hidden_colors": [],
-    "layout": "continuous", "block_columns": 60,
+    "layout": "continuous", "block_columns": 60, "show_property_track": False,
 }
+# rcParams are process-global and rc_context is not thread-safe; exports run in a thread pool, so serialise them.
+_MPL_LOCK = threading.Lock()
+TRACK_GAP = 0.25  # Property Barcode: white space between the last row's padding and the barcode (units)
+TRACK_H = 1.0  # Property Barcode bar height (units)
+TRACK_EXTRA = TRACK_GAP + TRACK_H
+TRACK_LABEL = "Property barcode"
 WRAP_GAP = 0.5  # vertical white space between consecutive wrapped blocks (units)
 PDF_MAX_PAGE_IN = 200.0  # largest page side supported by common PDF viewers
 
@@ -188,7 +196,7 @@ def render_alignment(ids, seqs, col_offset=0, settings=None, fmt="png", dpi=300)
     hs, vs, scale = s["h_spacing"], s["v_spacing"], s["symbol_scale"]
     pad = max(0.75, 0.65 * scale)
     wu = (length - 1) * hs + 2 * pad
-    hu = (n - 1) * vs + 2 * pad
+    hu = (n - 1) * vs + 2 * pad + (TRACK_EXTRA if s["show_property_track"] else 0)
     total_hu = hu  # figures contain only the alignment (no legend)
 
     unit_in = s["cell_inches"]
@@ -211,14 +219,14 @@ def render_alignment(ids, seqs, col_offset=0, settings=None, fmt="png", dpi=300)
                 "Lower the DPI or cell size, export a smaller region, or use SVG/PDF."
             )
 
-    with matplotlib.rc_context({"svg.fonttype": "none", "pdf.fonttype": 42, "font.family": s["font_family"]}):
+    with _MPL_LOCK, matplotlib.rc_context({"svg.fonttype": "none", "pdf.fonttype": 42, "font.family": s["font_family"]}):
         fig = Figure(figsize=(width_in, height_in))
         bg = "none" if s["transparent"] else s["background"]
         fig.patch.set_facecolor(bg)
         ax = fig.add_axes([0, 0, 1, 1])
         ax.set_facecolor(bg)
         ax.set_xlim(-pad, (length - 1) * hs + pad)
-        ax.set_ylim(-pad, (n - 1) * vs + pad)
+        ax.set_ylim(-pad - (TRACK_EXTRA if s["show_property_track"] else 0), (n - 1) * vs + pad)
         for sp in ax.spines.values():
             sp.set_visible(False)
 
@@ -231,10 +239,13 @@ def render_alignment(ids, seqs, col_offset=0, settings=None, fmt="png", dpi=300)
         neutral = neutral_residues(s["hidden_colors"])
         _draw_symbols(ax, groups, scale, k, neutral)
         _draw_letters(ax, groups, s["font_size"] / PT_PER_UNIT, s["font_family"], neutral)
+        track = s["show_property_track"]
+        if track:
+            _draw_property_track(ax, seqs, hs, -pad - TRACK_GAP, k)
 
         if s["show_labels"]:
-            ax.set_yticks([(n - 1 - i) * vs for i in range(n)])
-            ax.set_yticklabels(ids, fontsize=label_pt, family=s["font_family"])
+            ax.set_yticks([(n - 1 - i) * vs for i in range(n)] + ([-pad - TRACK_GAP - TRACK_H / 2] if track else []))
+            ax.set_yticklabels(list(ids) + ([TRACK_LABEL] if track else []), fontsize=label_pt, family=s["font_family"])
             ax.tick_params(axis="y", length=0, pad=4 * k)
         else:
             ax.set_yticks([])
@@ -256,6 +267,28 @@ def render_alignment(ids, seqs, col_offset=0, settings=None, fmt="png", dpi=300)
     return buf.getvalue()
 
 
+def _draw_property_track(ax, seqs, hs, y_top, k):
+    """One stacked composition bar per column, full column width, top-to-bottom in category order (vector rectangles).
+    No frame or baseline: only white hydrophobic segments get a thin light-grey outline."""
+    plain, plain_c, hatched, outlines = [], [], [], []
+    for j, counts in enumerate(column_counts(seqs)):
+        x0, x1 = j * hs - hs / 2, j * hs + hs / 2
+        for f0, f1, color, hatch in column_segments(counts):
+            rect = [(x0, y_top - f0 * TRACK_H), (x1, y_top - f0 * TRACK_H), (x1, y_top - f1 * TRACK_H), (x0, y_top - f1 * TRACK_H)]
+            (hatched if hatch else plain).append(rect)
+            if not hatch:
+                plain_c.append(color)
+            if color == COLORS["white"]:
+                outlines.append(rect)
+    for verts, kw in ((plain, {"facecolors": plain_c, "edgecolors": "none"}),
+                      (hatched, {"facecolors": OTHER_FILL, "edgecolors": OUTLINE_COLOR, "hatch": "////", "linewidths": 0}),
+                      (outlines, {"facecolors": "none", "edgecolors": WHITE_OUTLINE_COLOR, "linewidths": WHITE_OUTLINE_PT * k})):
+        if verts:
+            pc = PolyCollection(verts, **kw)
+            pc.set_clip_on(False)
+            ax.add_collection(pc, autolim=False)
+
+
 def wrap_blocks(length, width):
     """Consecutive, non-overlapping 0-based [start, end) column intervals covering the alignment."""
     w = max(1, int(width))
@@ -268,7 +301,7 @@ def wrapped_geometry(n, length, s):
     bw = min(max(1, int(s["block_columns"])), length)
     header = 1.6 * s["label_size"] / PT_PER_UNIT
     ruler = (0.85 * s["label_size"] * 1.3 + 5) / PT_PER_UNIT if s["show_numbering"] else 0.0
-    block_h = header + ruler + (n - 1) * s["v_spacing"] + 2 * pad
+    block_h = header + ruler + (n - 1) * s["v_spacing"] + 2 * pad + (TRACK_EXTRA if s["show_property_track"] else 0)
     return {"pad": pad, "bw": bw, "header": header, "ruler": ruler, "block_h": block_h,
             "wu": (bw - 1) * s["h_spacing"] + 2 * pad}
 
@@ -307,6 +340,12 @@ def _wrapped_figure(ids, seqs, blocks, first, s, g, unit_in, k):
                 segs.append([(0.0, y), ((e - a - 1) * hs, y)])
             if s["show_labels"]:
                 ax.annotate(ids[i], (-pad, y), xytext=(-4 * k, 0), textcoords="offset points", ha="right",
+                            va="center_baseline", fontsize=label_pt, family=s["font_family"])
+        if s["show_property_track"]:
+            y_track = y0 - (n - 1) * vs - pad - TRACK_GAP
+            _draw_property_track(ax, [seq[a:e] for seq in seqs], hs, y_track, k)
+            if s["show_labels"]:
+                ax.annotate(TRACK_LABEL, (-pad, y_track - TRACK_H / 2), xytext=(-4 * k, 0), textcoords="offset points", ha="right",
                             va="center_baseline", fontsize=label_pt, family=s["font_family"])
         if s["show_numbering"]:
             step = max(1, int(s["numbering_interval"]))
@@ -355,7 +394,7 @@ def _render_wrapped(ids, seqs, col_offset, s, fmt, dpi):
     rc = {"svg.fonttype": "none", "pdf.fonttype": 42, "font.family": s["font_family"]}
     save = {"bbox_inches": "tight", "pad_inches": 0.15, "facecolor": "none" if s["transparent"] else s["background"], "transparent": s["transparent"]}
     buf = io.BytesIO()
-    with matplotlib.rc_context(rc):
+    with _MPL_LOCK, matplotlib.rc_context(rc):
         if fmt != "pdf" or hu * unit_in + 0.4 <= PDF_MAX_PAGE_IN:
             _wrapped_figure(ids, seqs, blocks, first, s, g, unit_in, k).savefig(buf, format=fmt, dpi=dpi, **save)
             return buf.getvalue()
@@ -381,7 +420,7 @@ def render_reference_legend(fmt="png", dpi=200):
     s = _resolve({})
     wu = 11 * LEGEND_ITEM_W + 0.6
     _, _, _, hu = _legend_layout(wu)
-    with matplotlib.rc_context({"svg.fonttype": "none", "pdf.fonttype": 42}):
+    with _MPL_LOCK, matplotlib.rc_context({"svg.fonttype": "none", "pdf.fonttype": 42}):
         fig = Figure(figsize=(wu * 0.5, hu * 0.5))
         fig.patch.set_facecolor("#FFFFFF")
         ax = fig.add_axes([0, 0, 1, 1])

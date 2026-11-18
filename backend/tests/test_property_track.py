@@ -1,0 +1,239 @@
+"""Property Barcode: category composition per column, figure integration (continuous, wrapped, region) and exports."""
+import io
+import json
+import os
+import re
+from pathlib import Path
+
+import pytest
+import requests
+from PIL import Image
+
+from msa_core import render
+from msa_core.composition import CATEGORIES, OTHER_FILL, category_of, column_counts, column_segments, format_pct
+from msa_core.render import TRACK_EXTRA, render_alignment, wrap_blocks
+from msa_core.symbols import COLOR_GROUPS, COLORS, RESIDUES
+
+ROOT = Path(__file__).resolve().parents[2]
+CASES = json.loads((ROOT / "frontend" / "src" / "lib" / "__fixtures__" / "property_track_cases.json").read_text())["cases"]
+TRACK = {"show_property_track": True}
+ORIG_TRACK, ORIG_SYMBOLS = render._draw_property_track, render._draw_symbols
+
+
+def read_fasta(path):
+    ids, seqs = [], []
+    for line in path.read_text().splitlines():
+        if line.startswith(">"):
+            ids.append(line[1:].split()[0])
+            seqs.append("")
+        elif line.strip():
+            seqs[-1] += line.strip()
+    return ids, seqs
+
+
+@pytest.fixture(scope="module")
+def globin():
+    return read_fasta(ROOT / "examples" / "PF00042_globin_seed.fasta")
+
+
+def spy_tracks(monkeypatch):
+    calls = []
+
+    def spy(ax, seqs, hs, y_top, k):
+        calls.append({"seqs": list(seqs), "y_top": y_top, "k": k, "segments": [column_segments(c) for c in column_counts(seqs)]})
+        return ORIG_TRACK(ax, seqs, hs, y_top, k)
+
+    monkeypatch.setattr(render, "_draw_property_track", spy)
+    return calls
+
+
+def as_column_seqs(column):
+    return list(column)  # one single-column sequence per character
+
+
+# ---- classification and statistics -----------------------------------------------------------------------------
+EXPECTED = {"hydrophobic": "AVILF", "negative": "DE", "positive": "KRH", "sulfur": "CM", "polar": "NQSTYW", "special": "PG"}
+
+
+def test_all_20_amino_acids_in_exactly_one_category():
+    for key, members in EXPECTED.items():
+        assert all(category_of(aa) == key for aa in members)
+    assigned = "".join(EXPECTED.values())
+    assert sorted(assigned) == sorted(RESIDUES) and len(set(assigned)) == 20
+
+
+def test_categories_follow_the_symbol_colour_groups():
+    for key in ("negative", "positive", "sulfur", "polar"):
+        assert set(EXPECTED[key]) == set(COLOR_GROUPS[key])
+    fills = {c[0]: c[3] for c in CATEGORIES}
+    assert fills["hydrophobic"] == [COLORS["white"]] and fills["special"] == [COLORS["black"]]
+    assert fills["polar"] == [COLORS["red"], COLORS["blue"]] and fills["gap"] == [COLORS["gray"]]
+
+
+def test_gaps_and_non_standard_residues_are_separate_categories():
+    assert category_of("-") == "gap"
+    assert {category_of(ch) for ch in "XBZUO*"} == {"other"}
+
+
+@pytest.mark.parametrize("case", CASES, ids=[c["name"] for c in CASES])
+def test_known_columns(case):
+    seqs = as_column_seqs(case["column"])
+    counts = column_counts(seqs)[0]
+    assert counts == case["counts"]
+    assert sum(counts) == len(seqs), "one observation per sequence"
+    assert [format_pct(c, len(seqs)) for c in counts] == case["pct"]
+    segs = column_segments(counts)
+    assert segs[0][0] == 0 and segs[-1][1] == 1, "segments cover exactly 100%"
+    assert all(a[1] == b[0] for a, b in zip(segs, segs[1:])), "no gaps or overlaps between segments"
+    if "segments" in case:
+        assert [(round(a, 10), round(b, 10), col) for a, b, col, _ in segs] == [tuple(s) for s in case["segments"]]
+
+
+def test_polar_split_equal_halves_without_double_counting():
+    counts = column_counts(as_column_seqs("NQSAAAAAAA"))[0]
+    assert counts[4] == 3 and sum(counts) == 10
+    segs = column_segments(counts)
+    red, blue = [s for s in segs if s[0] >= 0.7 - 1e-12]
+    assert red[2] == COLORS["red"] and blue[2] == COLORS["blue"]
+    assert red[1] - red[0] == pytest.approx(0.15) and blue[1] - blue[0] == pytest.approx(0.15)
+
+
+def test_every_column_sums_to_one_on_a_real_alignment(globin):
+    _, seqs = globin
+    for counts in column_counts(seqs):
+        assert sum(counts) == len(seqs)
+        segs = column_segments(counts)
+        assert segs[0][0] == 0 and segs[-1][1] == 1
+
+
+def test_row_order_does_not_change_composition(globin):
+    _, seqs = globin
+    assert column_counts(seqs[::-1]) == column_counts(seqs)
+
+
+# ---- figure integration ----------------------------------------------------------------------------------------
+@pytest.mark.parametrize("fmt", ["png", "svg"])
+@pytest.mark.parametrize("layout", ["continuous", "wrapped"])
+def test_disabled_track_leaves_exports_unchanged(monkeypatch, globin, fmt, layout):
+    ids, seqs = globin
+    monkeypatch.setitem(render.matplotlib.rcParams, "svg.hashsalt", "pcb")
+    strip = lambda b: re.sub(rb"<dc:date>.*?</dc:date>", b"", b)  # noqa: E731
+    base = strip(render_alignment(ids, seqs, 0, {"layout": layout}, fmt, 72))
+    assert strip(render_alignment(ids, seqs, 0, {"layout": layout, "show_property_track": False}, fmt, 72)) == base
+
+
+def test_continuous_track_uses_all_rows_and_columns(monkeypatch, globin):
+    ids, seqs = globin
+    calls = spy_tracks(monkeypatch)
+    render_alignment(ids, seqs, 0, TRACK, "svg", 72)
+    assert len(calls) == 1 and calls[0]["seqs"] == seqs
+    pad = max(0.75, 0.65 * render.DEFAULT_SETTINGS["symbol_scale"])
+    assert calls[0]["y_top"] == -pad - render.TRACK_GAP, "track sits below the last row, separated from it"
+
+
+def test_wrapped_track_beneath_every_block_with_exact_columns(monkeypatch, globin):
+    ids, seqs = globin
+    calls = spy_tracks(monkeypatch)
+    render_alignment(ids, seqs, 0, {**TRACK, "layout": "wrapped", "block_columns": 60}, "svg", 72)
+    blocks = wrap_blocks(len(seqs[0]), 60)
+    assert [c["seqs"] for c in calls] == [[s[a:e] for s in seqs] for a, e in blocks]
+    whole = [column_segments(c) for c in column_counts(seqs)]
+    assert [seg for c in calls for seg in c["segments"]] == whole, "identical composition in Continuous and Wrapped"
+    tops = [c["y_top"] for c in calls]
+    assert tops == sorted(tops, reverse=True) and len(set(tops)) == len(tops)
+
+
+def test_region_export_uses_only_exported_rows_and_columns(monkeypatch, globin):
+    ids, seqs = globin
+    calls = spy_tracks(monkeypatch)
+    r = requests.post(f"{BASE}/export", json={"ids": ids, "sequences": seqs, "format": "svg", "settings": TRACK,
+                                              "region": {"row_start": 2, "row_end": 11, "col_start": 20, "col_end": 69}}, timeout=120)
+    assert r.status_code == 200
+    # the API server is another process: recompute locally the same subset and compare with an in-process render
+    sub = [s[20:70] for s in seqs[2:12]]
+    render_alignment(ids[2:12], sub, 20, TRACK, "svg", 72)
+    assert calls[-1]["seqs"] == sub
+    assert all(sum(col) == 10 for col in column_counts(sub)), "denominator = exported rows only"
+
+
+def test_hidden_colours_do_not_change_the_track(monkeypatch, globin):
+    ids, seqs = globin
+    calls = spy_tracks(monkeypatch)
+    render_alignment(ids, seqs, 0, TRACK, "svg", 72)
+    render_alignment(ids, seqs, 0, {**TRACK, "hidden_colors": ["negative", "positive", "sulfur", "polar"]}, "svg", 72)
+    assert calls[0]["segments"] == calls[1]["segments"]
+
+
+def test_symbols_unchanged_when_track_enabled(monkeypatch, globin):
+    ids, seqs = globin
+    seen = []
+
+    def spy(ax, groups, scale, k, neutral=frozenset()):
+        seen.append(({c: list(v) for c, v in groups.items()}, scale, k, neutral))
+        return ORIG_SYMBOLS(ax, groups, scale, k, neutral)
+
+    monkeypatch.setattr(render, "_draw_symbols", spy)
+    for st in ({}, TRACK, {"layout": "wrapped"}, {**TRACK, "layout": "wrapped"}):
+        render_alignment(ids, seqs, 0, st, "svg", 72)
+    assert seen[0] == seen[1], "continuous: same symbol positions, scale and colours"
+    assert seen[2][1:] == seen[3][1:] and {c: len(v) for c, v in seen[2][0].items()} == {c: len(v) for c, v in seen[3][0].items()}
+
+
+def test_svg_track_is_vector_with_label(globin):
+    ids, seqs = globin
+    svg = render_alignment(ids, seqs, 0, TRACK, "svg", 72).decode()
+    assert "<image" not in svg
+    assert ">Property barcode</text>" in svg
+    assert svg.count('id="PolyCollection_') >= 2
+
+
+def test_png_grows_by_the_track_height(globin):
+    ids, seqs = globin
+    a = Image.open(io.BytesIO(render_alignment(ids, seqs, 0, {}, "png", 100)))
+    b = Image.open(io.BytesIO(render_alignment(ids, seqs, 0, TRACK, "png", 100)))
+    expected = TRACK_EXTRA * render.DEFAULT_SETTINGS["cell_inches"] * 100
+    assert abs((b.height - a.height) - expected) <= 3 and abs(b.width - a.width) <= 2
+
+
+def test_other_residues_hatched():
+    segs = column_segments(column_counts(["X", "A"])[0])
+    assert segs[-1][2] == OTHER_FILL and segs[-1][3] is True
+
+
+# ---- API -------------------------------------------------------------------------------------------------------
+BASE = os.environ["REACT_APP_BACKEND_URL"].rstrip("/") + "/api"
+
+
+@pytest.mark.parametrize("layout", ["continuous", "wrapped"])
+@pytest.mark.parametrize("fmt,magic", [("png", b"\x89PNG"), ("svg", b"<?xml"), ("pdf", b"%PDF")])
+def test_api_exports_with_track(globin, layout, fmt, magic):
+    ids, seqs = globin
+    r = requests.post(f"{BASE}/export", json={"ids": ids, "sequences": seqs, "format": fmt, "dpi": 72,
+                                              "settings": {**TRACK, "layout": layout}}, timeout=120)
+    assert r.status_code == 200, r.text
+    assert r.content.startswith(magic)
+    if fmt == "svg":
+        assert b">Property barcode</text>" in r.content
+
+
+def test_only_white_segments_are_outlined(monkeypatch):
+    from matplotlib.colors import to_hex
+    seen = []
+
+    def spy(ax, seqs, hs, y_top, k):
+        before = len(ax.collections)
+        ORIG_TRACK(ax, seqs, hs, y_top, k)
+        seen.append((ax.collections[before:], k))
+
+    monkeypatch.setattr(render, "_draw_property_track", spy)
+    seqs = ["AD", "AK", "-G", "NX"]  # col 0: 2 white + 1 gap + 1 polar; col 1: no white
+    render_alignment([f"s{i}" for i in range(4)], seqs, 0, TRACK, "svg", 72)
+    cols, k = seen[0]
+    fills, hatched, outline = cols
+    assert len(fills.get_edgecolor()) == 0, "filled segments have no edge"
+    assert list(hatched.get_linewidths()) == [0]
+    assert len(outline.get_paths()) == 1, "one outline: the single white segment, no bar frames or baselines"
+    assert to_hex(outline.get_edgecolor()[0]) == "#d9d9d9"
+    assert outline.get_linewidths()[0] == pytest.approx(0.25 * k)
+    ys = outline.get_paths()[0].vertices[:, 1]
+    assert ys.max() - ys.min() == pytest.approx(0.5 * render.TRACK_H), "outline matches the 50% white segment only"

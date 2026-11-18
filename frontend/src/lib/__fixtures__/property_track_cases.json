@@ -1,0 +1,17 @@
+{
+  "description": "Hand-computed Property Barcode cases shared by backend (pytest) and frontend (jest). Category order: hydrophobic, negative, positive, sulfur, polar, special, gap, other.",
+  "cases": [
+    {"name": "user example: 3 hydrophobic, 2 sulfur, 1 negative, 1 positive, 1 special, 2 gaps", "column": "AVLCMDKG--",
+     "counts": [3, 1, 1, 2, 0, 1, 2, 0], "pct": ["30%", "10%", "10%", "20%", "0%", "10%", "20%", "0%"]},
+    {"name": "one polar residue among ten = 10%, drawn as 5% red + 5% blue", "column": "NAAAAAAAAA",
+     "counts": [9, 0, 0, 0, 1, 0, 0, 0], "pct": ["90%", "0%", "0%", "0%", "10%", "0%", "0%", "0%"],
+     "segments": [[0.0, 0.9, "#FFFFFF"], [0.9, 0.95, "#FF0000"], [0.95, 1.0, "#0000FF"]]},
+    {"name": "only gaps", "column": "-----", "counts": [0, 0, 0, 0, 0, 0, 5, 0], "pct": ["0%", "0%", "0%", "0%", "0%", "0%", "100%", "0%"],
+     "segments": [[0.0, 1.0, "#808080"]]},
+    {"name": "single category (polar)", "column": "NQSTYW", "counts": [0, 0, 0, 0, 6, 0, 0, 0], "pct": ["0%", "0%", "0%", "0%", "100%", "0%", "0%", "0%"],
+     "segments": [[0.0, 0.5, "#FF0000"], [0.5, 1.0, "#0000FF"]]},
+    {"name": "non-standard residues are their own category", "column": "XBZ-NA", "counts": [1, 0, 0, 0, 1, 0, 1, 3], "pct": ["16.7%", "0%", "0%", "0%", "16.7%", "0%", "16.7%", "50%"]},
+    {"name": "thirds: rounding to one decimal", "column": "AD-", "counts": [1, 1, 0, 0, 0, 0, 1, 0], "pct": ["33.3%", "33.3%", "0%", "0%", "0%", "0%", "33.3%", "0%"]},
+    {"name": "all 20 amino acids", "column": "ACDEFGHIKLMNPQRSTVWY", "counts": [5, 2, 3, 2, 6, 2, 0, 0], "pct": ["25%", "10%", "15%", "10%", "30%", "10%", "0%", "0%"]}
+  ]
+}

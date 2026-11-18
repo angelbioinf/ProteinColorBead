@@ -86,8 +86,10 @@ export default function Documentation() {
         <table className="w-full text-sm" data-testid="customization-table"><tbody>
           <Row k="Alignment layout" v="Choose Continuous or Wrapped visualization. Wrapped mode displays the alignment as vertically stacked blocks, with a configurable number of columns per block and a column-range header for each block." />
           <Row k="Columns per block" v="Set the number of alignment columns displayed in each wrapped block, including gaps. The default is 60." />
+          <Row k="Property Barcode" v="Display a physicochemical property bar beneath each alignment column. Each bar shows the proportions of ProteinColorBead symbol categories, including gaps, and updates automatically when the alignment is edited." />
         </tbody></table>
         <p>Wrapped mode is available in View mode and in PNG, SVG, and PDF exports, while Edit Alignment mode retains the Continuous layout. Wrapping changes only the arrangement of columns: symbols, spacing, sequence order and column numbers are unchanged. A wrapped PDF taller than 200 in (the page limit of common PDF viewers) is split into several pages, each holding complete blocks with their headers.</p>
+        <p data-testid="docs-property-track">The Physicochemical Property Barcode represents symbol-category composition, not sequence conservation. Every sequence contributes one observation per column (a residue or a gap), so the categories of each bar add up to 100%: hydrophobic (white), negatively ionizable (red), positively ionizable (blue), sulfur-containing (yellow), polar uncharged (one category, drawn as equal red and blue halves), backbone-special (black), gaps (grey) and other non-standard residues (hatched grey). Hiding property colours does not change the barcode, which always shows residue composition rather than the currently visible symbol fills. The barcode supports Continuous and Wrapped layouts (one barcode beneath every block) and can be included in PNG, SVG, and PDF exports; a region export uses only the exported rows and columns.</p>
       </Block>
       <Block title="6. Export" id="export">
         <table className="w-full text-sm"><tbody>
@@ -95,7 +97,7 @@ export default function Documentation() {
           <Row k="SVG" v="Vector graphics. Residue letters are outlines; identifiers and numbers are editable text." />
           <Row k="PDF" v="Vector PDF with embedded TrueType fonts, ready for journal submission." />
           <Row k="Region" v="Complete alignment or the current selection. Position numbers keep the original alignment coordinates." />
-          <Row k="Content" v="Exported figures contain only the alignment: symbols, sequence identifiers and position numbers, with no legend." />
+          <Row k="Content" v="Exported figures contain only the alignment: symbols, sequence identifiers and position numbers (plus the Property Barcode when it is enabled), with no legend." />
           <Row k="Edited FASTA" v="Alignment data, not a figure: the current edited alignment as aligned FASTA (Download Edited FASTA)." />
         </tbody></table>
         <p>Limits: 200,000 residues per PNG/PDF export, 100,000 per SVG, 200 megapixels per PNG. For larger alignments, export regions.</p>

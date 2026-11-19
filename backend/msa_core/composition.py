@@ -11,6 +11,10 @@ OTHER_FILL = "#D9D9D9"
 OUTLINE_COLOR = "#4D4D4D"  # hatch lines of the "other" segment
 WHITE_OUTLINE_COLOR = "#D9D9D9"  # only white (hydrophobic) segments are outlined, so they stay visible on white
 WHITE_OUTLINE_PT = 0.25
+BAR_GAP_FRACTION = 0.03  # uniform gap between neighbouring bars, as a fraction of the column pitch (bars stay centred)
+CORNER_FRACTION = 0.12  # outer-corner radius of each column bar, as a fraction of min(bar width, bar height)
+ARC_STEPS = 8  # vertices per quarter circle in exported vector polygons
+SEAM_OVERLAP = 0.004  # fill overlap (fraction of bar) hidden under the next segment; visible boundaries are unchanged
 CATEGORIES = [
     # key, label, members, fill colours (two colours = equal halves)
     ("hydrophobic", "Hydrophobic", "AVILF", [COLORS["white"]]),
@@ -59,3 +63,20 @@ def column_segments(col_counts):
             out.append((cum / n, (cum + c) / n, fills[0], k == OTHER))
         cum += c
     return out
+
+
+def _inset(d, h, r):
+    """Horizontal inset of a bar with rounded outer corners at depth d below its top (0 inside the straight part)."""
+    e = r - d if d < r else d - (h - r) if d > h - r else 0.0
+    return r - math.sqrt(max(0.0, r * r - e * e)) if e > 0 else 0.0
+
+
+def rounded_segment(x0, x1, f0, f1, h, r):
+    """Outline of the band [f0, f1] of a bar spanning x0..x1 and depth 0..h, whose four OUTER corners are rounded
+    with radius r; boundaries between bands stay straight and flush. Returns (x, depth) vertices, depth downward."""
+    d0, d1 = f0 * h, f1 * h
+    arc = [r - r * math.sin(math.pi / 2 * i / ARC_STEPS) for i in range(ARC_STEPS + 1)]
+    ds = sorted({d0, d1, *(d for a in arc for d in (a, h - a) if d0 < d < d1)})
+    left = [(x0 + _inset(d, h, r), d) for d in ds]
+    right = [(x1 - _inset(d, h, r), d) for d in reversed(ds)]
+    return left + right

@@ -237,3 +237,96 @@ def test_only_white_segments_are_outlined(monkeypatch):
     assert outline.get_linewidths()[0] == pytest.approx(0.25 * k)
     ys = outline.get_paths()[0].vertices[:, 1]
     assert ys.max() - ys.min() == pytest.approx(0.5 * render.TRACK_H), "outline matches the 50% white segment only"
+
+
+# ---- rounded outer corners (v3.3.2) ----------------------------------------------------------------------------
+from msa_core.composition import CORNER_FRACTION, rounded_segment  # noqa: E402
+
+ROUNDED = json.loads((ROOT / "frontend" / "src" / "lib" / "__fixtures__" / "property_track_cases.json").read_text())["rounded_segments"]
+
+
+def shoelace(pts):
+    return abs(sum(x0 * y1 - x1 * y0 for (x0, y0), (x1, y1) in zip(pts, pts[1:] + pts[:1]))) / 2
+
+
+@pytest.mark.parametrize("case", ROUNDED)
+def test_rounded_geometry_matches_shared_fixture(case):
+    got = rounded_segment(*case["args"])
+    assert [[round(x, 9), round(d, 9)] for x, d in got] == case["points"]
+
+
+def test_only_outer_corners_are_rounded_and_joins_stay_flush():
+    r = CORNER_FRACTION
+    full = rounded_segment(0, 1, 0, 1, 1, r)
+    top = [x for x, d in full if d == 0]
+    assert min(top) == pytest.approx(r) and max(top) == pytest.approx(1 - r), "top corners rounded"
+    assert rounded_segment(0, 1, 0.3, 0.6, 1, r) == [(0, 0.3), (0, 0.6), (1, 0.6), (1, 0.3)], "inner band is a plain rectangle"
+    bounds = [0, 0.05, 0.4, 0.97, 1]
+    segs = [rounded_segment(0, 1, a, b, 1, r) for a, b in zip(bounds, bounds[1:])]
+    for upper, lower in zip(segs, segs[1:]):
+        edge_u = sorted(x for x, d in upper if d == pytest.approx(max(dd for _, dd in upper)))
+        edge_l = sorted(x for x, d in lower if d == pytest.approx(min(dd for _, dd in lower)))
+        assert edge_u == pytest.approx(edge_l), "shared boundary: no gap, no overlap"
+
+
+def test_rounding_preserves_proportions_and_small_segments_stay_visible():
+    r = CORNER_FRACTION
+    bounds = [0, 0.005, 0.2, 0.8, 0.995, 1]
+    areas = [shoelace(rounded_segment(0, 1, a, b, 1, r)) for a, b in zip(bounds, bounds[1:])]
+    import math
+    assert sum(areas) == pytest.approx(1 - (4 - math.pi) * r * r, abs=5e-4), "only the four corner arcs are removed (8-step polygonal arcs)"
+    assert areas[2] == pytest.approx(0.6, abs=1e-12), "bands away from the corners keep their exact area"
+    assert all(b - a - area <= (1 - math.pi / 4) * r * r * 2 + 1e-9 for (a, b), area in zip(zip(bounds, bounds[1:]), areas)), \
+        "no band loses more than the two corner arcs it touches"
+    assert all(a > 0 for a in areas)
+    tiny = rounded_segment(0, 1, 0, 0.005, 1, r)
+    assert max(x for x, _ in tiny) - min(x for x, _ in tiny) > 1 - 2 * r, "a 0.5% segment keeps most of the column width"
+
+
+def test_radius_scales_with_the_bar_and_never_exceeds_half_a_side():
+    for w, h in [(1, 1), (0.3, 1), (2, 1)]:
+        r = CORNER_FRACTION * min(w, h)
+        assert r <= min(w, h) / 2
+        pts = rounded_segment(0, w, 0, 1, h, r)
+        assert min(x for x, _ in pts) >= 0 and max(x for x, _ in pts) <= w
+
+
+def test_rendered_bar_has_soft_corners_and_flat_edges():
+    import numpy as np
+    from matplotlib.backends.backend_agg import FigureCanvasAgg
+    from matplotlib.figure import Figure
+    fig = Figure(figsize=(1, 1), dpi=400)
+    FigureCanvasAgg(fig)
+    ax = fig.add_axes([0, 0, 1, 1])
+    ax.set_xlim(-0.5, 0.5)
+    ax.set_ylim(-1, 0)
+    ax.axis("off")
+    render._draw_property_track(ax, ["K", "K"], 1.0, 0, 1.0)  # one all-blue column filling the axes
+    fig.canvas.draw()
+    img = np.asarray(fig.canvas.buffer_rgba())[:, :, :3]
+    inset = round(400 * 0.03 / 2)  # 6 px: half of the 3% gap on each side
+    corner, top_mid, side_mid = img[1, inset + 1], img[1, 200], img[200, inset + 2]
+    assert tuple(corner) == (255, 255, 255), "corner pixel is background (rounded)"
+    assert tuple(top_mid) == (0, 0, 255) and tuple(side_mid) == (0, 0, 255), "straight edges stay flat"
+    assert tuple(img[200, inset - 3]) == (255, 255, 255) and tuple(img[200, 399 - inset + 3]) == (255, 255, 255), "bar inset by the gap"
+
+
+def test_bars_have_uniform_3_percent_gap_and_stay_centred(monkeypatch):
+    from msa_core.composition import BAR_GAP_FRACTION
+    seen = []
+
+    def spy(ax, seqs, hs, y_top, k):
+        before = len(ax.collections)
+        ORIG_TRACK(ax, seqs, hs, y_top, k)
+        seen.append((ax.collections[before], hs))
+
+    monkeypatch.setattr(render, "_draw_property_track", spy)
+    render_alignment(["a", "b"], ["KKKKK", "KKKKK"], 0, {**TRACK, "h_spacing": 1.3}, "svg", 72)
+    fills, hs = seen[0]
+    spans = [(p.vertices[:, 0].min(), p.vertices[:, 0].max()) for p in fills.get_paths()]
+    assert BAR_GAP_FRACTION == 0.03
+    for j, (x0, x1) in enumerate(spans):
+        assert (x0 + x1) / 2 == pytest.approx(j * hs), "centred on the column"
+        assert x1 - x0 == pytest.approx(0.97 * hs), "97% of the column pitch"
+    for (_, a1), (b0, _) in zip(spans, spans[1:]):
+        assert b0 - a1 == pytest.approx(0.03 * hs), "uniform 3% gap"

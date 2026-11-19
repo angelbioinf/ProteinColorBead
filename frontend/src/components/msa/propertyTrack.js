@@ -1,5 +1,5 @@
 // Canvas drawing of the Property Barcode; segment fractions come from lib/composition (same rules as the export).
-import { OTHER_FILL, OUTLINE_COLOR, TRACK_GAP, TRACK_H, TRACK_LABEL, TRACK_CATEGORIES, WHITE_OUTLINE_COLOR, WHITE_OUTLINE_PT, columnSegments } from "@/lib/composition";
+import { OTHER_FILL, OUTLINE_COLOR, TRACK_GAP, TRACK_H, TRACK_LABEL, TRACK_CATEGORIES, WHITE_OUTLINE_COLOR, WHITE_OUTLINE_PT, BAR_GAP_FRACTION, CORNER_FRACTION, SEAM_OVERLAP, columnSegments, roundedSegment } from "@/lib/composition";
 
 const WHITE = TRACK_CATEGORIES[0].fills[0];
 
@@ -33,27 +33,43 @@ export const trackDims = (s, u) =>
 
 // Bars for local columns first..last (global column = offset + local) with their top edge at y.
 // No frame or baseline: only white hydrophobic segments get a thin light-grey outline (0.25 pt at reference scale).
+// Each bar's outer corners are softly rounded; joins between segments stay straight.
 export function drawTrack(ctx, { counts, n, first, last, offset = 0, X, y, cellW, trackH, u, hoverC = null }) {
   const outlined = [];
+  const bw = cellW * (1 - BAR_GAP_FRACTION); // centred under the column; pitch unchanged
+  const r = CORNER_FRACTION * Math.min(bw, trackH);
+  const trace = (pts) => {
+    ctx.moveTo(pts[0][0], y + pts[0][1]);
+    for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], y + pts[i][1]);
+    ctx.closePath();
+  };
   for (let cb = first; cb <= last; cb++) {
-    const x0 = X(cb) - cellW / 2;
-    for (const sg of columnSegments(counts, offset + cb, n)) {
+    const x0 = X(cb) - bw / 2;
+    const segs = columnSegments(counts, offset + cb, n);
+    segs.forEach((sg, i) => {
+      // Fill extends slightly under the next segment (drawn on top) so anti-aliasing leaves no hairline seams.
+      const end = i === segs.length - 1 ? sg.f1 : Math.min(1, sg.f1 + SEAM_OVERLAP);
       ctx.fillStyle = sg.hatch ? hatch(ctx) : sg.color;
-      ctx.fillRect(x0, y + sg.f0 * trackH, cellW, (sg.f1 - sg.f0) * trackH);
-      if (sg.color === WHITE) outlined.push([x0, y + sg.f0 * trackH, cellW, (sg.f1 - sg.f0) * trackH]);
-    }
+      ctx.beginPath();
+      trace(roundedSegment(x0, x0 + bw, sg.f0, end, trackH, r));
+      ctx.fill();
+      if (sg.color === WHITE) outlined.push(roundedSegment(x0, x0 + bw, sg.f0, sg.f1, trackH, r));
+    });
   }
   if (outlined.length) {
     ctx.strokeStyle = WHITE_OUTLINE_COLOR;
     ctx.lineWidth = Math.max(0.5, (WHITE_OUTLINE_PT / 36) * u);
     ctx.beginPath();
-    for (const [x, yy, w, hh] of outlined) ctx.rect(x, yy, w, hh);
+    outlined.forEach(trace);
     ctx.stroke();
   }
   if (hoverC !== null && hoverC >= offset + first && hoverC <= offset + last) {
     ctx.strokeStyle = "#1D4ED8";
     ctx.lineWidth = 2;
-    ctx.strokeRect(X(hoverC - offset) - cellW / 2, y - 1, cellW, trackH + 2);
+    const hx = X(hoverC - offset) - bw / 2;
+    ctx.beginPath();
+    trace(roundedSegment(hx, hx + bw, 0, 1, trackH, r));
+    ctx.stroke();
   }
 }
 

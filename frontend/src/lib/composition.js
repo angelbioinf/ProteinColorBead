@@ -81,3 +81,27 @@ export const formatPct = (count, n) => `${n ? Math.round((1000 * count) / n) / 1
 
 export const columnStats = (counts, c, n) =>
   TRACK_CATEGORIES.map((cat, k) => ({ ...cat, count: counts[c * NCAT + k], pct: formatPct(counts[c * NCAT + k], n) }));
+
+export const BAR_GAP_FRACTION = 0.03; // uniform gap between neighbouring bars, as a fraction of the column pitch
+export const CORNER_FRACTION = 0.12; // outer-corner radius of each column bar, as a fraction of min(bar width, bar height)
+const ARC_STEPS = 8;
+export const SEAM_OVERLAP = 0.004; // fill overlap hidden under the next segment; visible boundaries are unchanged
+
+function inset(d, h, r) {
+  const e = d < r ? r - d : d > h - r ? d - (h - r) : 0;
+  return e > 0 ? r - Math.sqrt(Math.max(0, r * r - e * e)) : 0;
+}
+
+// Outline of band [f0, f1] of a bar spanning x0..x1 and depth 0..h whose four OUTER corners are rounded with radius r;
+// joins between bands stay straight and flush. Returns [x, depth] vertices (depth downward). Mirrors the backend.
+export function roundedSegment(x0, x1, f0, f1, h, r) {
+  const d0 = f0 * h;
+  const d1 = f1 * h;
+  const ds = new Set([d0, d1]);
+  for (let i = 0; i <= ARC_STEPS; i++) {
+    const a = r - r * Math.sin((Math.PI / 2) * (i / ARC_STEPS));
+    for (const d of [a, h - a]) if (d > d0 && d < d1) ds.add(d);
+  }
+  const sorted = [...ds].sort((p, q) => p - q);
+  return [...sorted.map((d) => [x0 + inset(d, h, r), d]), ...sorted.reverse().map((d) => [x1 - inset(d, h, r), d])];
+}

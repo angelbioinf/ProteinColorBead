@@ -17,7 +17,9 @@ from matplotlib.patches import PathPatch  # noqa: E402
 from matplotlib.path import Path  # noqa: E402
 from matplotlib.textpath import TextPath  # noqa: E402
 
-from .composition import OTHER_FILL, OUTLINE_COLOR, WHITE_OUTLINE_COLOR, WHITE_OUTLINE_PT, column_counts, column_segments  # noqa: E402
+from .composition import (  # noqa: E402
+    BAR_GAP_FRACTION, CORNER_FRACTION, OTHER_FILL, SEAM_OVERLAP, OUTLINE_COLOR, WHITE_OUTLINE_COLOR, WHITE_OUTLINE_PT, column_counts, column_segments, rounded_segment,
+)
 from .config import MAX_EXPORT_CELLS, MAX_EXPORT_PIXELS  # noqa: E402
 from .symbols import (  # noqa: E402
     COLORS, GAP_CHAR, GAP_SYMBOL, LEGEND_ORDER, NEUTRAL_GEOMETRY, PT_PER_UNIT, RESIDUES, UNKNOWN_FONT_COLOR, neutral_residues,
@@ -268,18 +270,23 @@ def render_alignment(ids, seqs, col_offset=0, settings=None, fmt="png", dpi=300)
 
 
 def _draw_property_track(ax, seqs, hs, y_top, k):
-    """One stacked composition bar per column, full column width, top-to-bottom in category order (vector rectangles).
-    No frame or baseline: only white hydrophobic segments get a thin light-grey outline."""
+    """One stacked composition bar per column (97% of the column pitch, centred), top-to-bottom in category order (vector shapes).
+    No frame or baseline: only white hydrophobic segments get a thin light-grey outline. Each bar's outer corners are
+    softly rounded; joins between segments stay straight."""
     plain, plain_c, hatched, outlines = [], [], [], []
+    bw = hs * (1 - BAR_GAP_FRACTION)
+    r = CORNER_FRACTION * min(bw, TRACK_H)
     for j, counts in enumerate(column_counts(seqs)):
-        x0, x1 = j * hs - hs / 2, j * hs + hs / 2
-        for f0, f1, color, hatch in column_segments(counts):
-            rect = [(x0, y_top - f0 * TRACK_H), (x1, y_top - f0 * TRACK_H), (x1, y_top - f1 * TRACK_H), (x0, y_top - f1 * TRACK_H)]
-            (hatched if hatch else plain).append(rect)
+        x0, x1 = j * hs - bw / 2, j * hs + bw / 2
+        segs = column_segments(counts)
+        for i, (f0, f1, color, hatch) in enumerate(segs):
+            # Fill extends slightly under the next segment (drawn on top) so anti-aliasing leaves no hairline seams.
+            fill_end = f1 if i == len(segs) - 1 else min(1.0, f1 + SEAM_OVERLAP)
+            (hatched if hatch else plain).append([(x, y_top - d) for x, d in rounded_segment(x0, x1, f0, fill_end, TRACK_H, r)])
             if not hatch:
                 plain_c.append(color)
             if color == COLORS["white"]:
-                outlines.append(rect)
+                outlines.append([(x, y_top - d) for x, d in rounded_segment(x0, x1, f0, f1, TRACK_H, r)])
     for verts, kw in ((plain, {"facecolors": plain_c, "edgecolors": "none"}),
                       (hatched, {"facecolors": OTHER_FILL, "edgecolors": OUTLINE_COLOR, "hatch": "////", "linewidths": 0}),
                       (outlines, {"facecolors": "none", "edgecolors": WHITE_OUTLINE_COLOR, "linewidths": WHITE_OUTLINE_PT * k})):

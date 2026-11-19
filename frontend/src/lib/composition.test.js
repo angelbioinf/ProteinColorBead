@@ -1,5 +1,5 @@
 import fixture from "./__fixtures__/property_track_cases.json";
-import { NCAT, TRACK_CATEGORIES, categoryOf, columnCounts, columnSegments, columnStats, formatPct, updateCounts } from "./composition";
+import { CORNER_FRACTION, NCAT, TRACK_CATEGORIES, roundedSegment, categoryOf, columnCounts, columnSegments, columnStats, formatPct, updateCounts } from "./composition";
 import { emptyHistory, initWorking, moveBlock, moveRows, pushHistory, redo, undo } from "./alignmentEditor";
 import { DEFAULT_SETTINGS, estimateFigure } from "./settings";
 import { estimateWrapped } from "./wrap";
@@ -125,19 +125,20 @@ describe("layout and coordinates", () => {
   });
 });
 
-describe("track outline", () => {
+describe("track outline and rounded corners", () => {
   const { drawTrack } = require("../components/msa/propertyTrack");
   const mockCtx = () => {
-    const log = { fills: [], strokeRects: [], strokes: [] };
-    let pending = [];
+    const log = { fills: 0, strokes: [], strokeRects: [] };
+    let path = [];
+    let shapes = [];
     return {
       log,
-      set fillStyle(v) { this._f = v; },
-      get fillStyle() { return this._f; },
-      fillRect: (...a) => log.fills.push(a),
-      beginPath: () => (pending = []),
-      rect: (...a) => pending.push(a),
-      stroke() { log.strokes.push({ color: this.strokeStyle, width: this.lineWidth, rects: pending }); },
+      beginPath: () => { path = []; shapes = []; },
+      moveTo: (x, y) => { path = [[x, y]]; shapes.push(path); },
+      lineTo: (x, y) => path.push([x, y]),
+      closePath: () => {},
+      fill: () => (log.fills += 1),
+      stroke() { log.strokes.push({ color: this.strokeStyle, width: this.lineWidth, shapes }); },
       strokeRect: (...a) => log.strokeRects.push(a),
     };
   };
@@ -148,8 +149,52 @@ describe("track outline", () => {
     expect(ctx.log.strokes).toHaveLength(1);
     const [s] = ctx.log.strokes;
     expect(s.color).toBe("#D9D9D9");
-    expect(s.width).toBeCloseTo(0.5, 9); // 0.25 pt at 72 px per cell (2x zoom)
-    expect(s.rects).toEqual([[0, 100, 20, 20]]);
+    expect(s.width).toBeCloseTo(0.5, 9);
+    expect(s.shapes).toHaveLength(1);
+    const ys = s.shapes[0].map((p) => p[1]);
+    expect([Math.min(...ys), Math.max(...ys)]).toEqual([100, 120]); // the 50% white band only
     expect(ctx.log.strokeRects).toHaveLength(0);
+  });
+  test("geometry matches the backend fixture vertex by vertex", () => {
+    for (const { args, points } of fixture.rounded_segments) {
+      const got = roundedSegment(...args);
+      expect(got).toHaveLength(points.length);
+      got.forEach(([x, d], i) => {
+        expect(x).toBeCloseTo(points[i][0], 8);
+        expect(d).toBeCloseTo(points[i][1], 8);
+      });
+    }
+  });
+  test("outer corners rounded, inner bands straight and flush", () => {
+    const r = CORNER_FRACTION;
+    const top = roundedSegment(0, 1, 0, 1, 1, r).filter(([, d]) => d === 0).map(([x]) => x);
+    expect(Math.min(...top)).toBeCloseTo(r, 12);
+    expect(roundedSegment(0, 1, 0.3, 0.6, 1, r)).toEqual([[0, 0.3], [0, 0.6], [1, 0.6], [1, 0.3]]);
+  });
+  test("viewer bar uses the same radius rule as the export", () => {
+    const ctx = mockCtx();
+    const counts = columnCounts(["K"], 1);
+    const shapes = [];
+    ctx.moveTo = (x, y) => shapes.push([[x, y]]);
+    ctx.lineTo = (x, y) => shapes[shapes.length - 1].push([x, y]);
+    drawTrack(ctx, { counts, n: 1, first: 0, last: 0, X: () => 50, y: 0, cellW: 36, trackH: 36, u: 36 });
+    const xsTop = shapes[0].filter(([, y]) => y === 0).map(([x]) => x);
+    const bw = 36 * 0.97;
+    expect(Math.min(...xsTop)).toBeCloseTo(50 - bw / 2 + 0.12 * bw, 9);
+  });
+  test("bars are 97% of the pitch, centred, with a uniform 3% gap; hover outline follows the bar", () => {
+    const ctx = mockCtx();
+    const shapes = [];
+    ctx.moveTo = (x, y) => shapes.push([[x, y]]);
+    ctx.lineTo = (x, y) => shapes[shapes.length - 1].push([x, y]);
+    const strokes = [];
+    ctx.stroke = () => strokes.push(shapes.length);
+    ctx.strokeRect = () => { throw new Error("no square hover box"); };
+    drawTrack(ctx, { counts: columnCounts(["KK"], 2), n: 1, first: 0, last: 1, X: (c) => 18 + c * 36, y: 0, cellW: 36, trackH: 36, u: 36, hoverC: 1 });
+    const spans = shapes.map((p) => [Math.min(...p.map((q) => q[0])), Math.max(...p.map((q) => q[0]))]);
+    expect(spans[0][1] - spans[0][0]).toBeCloseTo(34.92, 9);
+    expect((spans[0][0] + spans[0][1]) / 2).toBeCloseTo(18, 9);
+    expect(spans[1][0] - spans[0][1]).toBeCloseTo(1.08, 9);
+    expect(spans[spans.length - 1]).toEqual(spans[1]); // hover outline = rounded bar of column 1
   });
 });

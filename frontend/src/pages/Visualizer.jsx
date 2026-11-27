@@ -42,6 +42,7 @@ export default function Visualizer() {
   const viewerRef = useRef(null);
   const [zoom, setZoom] = useState(1);
   const [uploadOpen, setUploadOpen] = useState(false);
+  const [selectedRows, setSelectedRows] = useState([]);
 
   if (specError) return <p className="p-10 text-sm text-red-600" data-testid="spec-error">{specError}</p>;
   if (!spec) return <div className="flex h-64 items-center justify-center"><Loader2 className="h-6 w-6 animate-spin text-blue-600" /></div>;
@@ -50,7 +51,7 @@ export default function Visualizer() {
   return (
     <div className="flex flex-col bg-slate-50 lg:h-[calc(100vh-3.5rem)]" data-testid="visualizer-workspace">
       <WorkspaceToolbar viewerRef={viewerRef} zoom={zoom} onNewUpload={() => setUploadOpen(true)} />
-      {editMode && <EditBar />}
+      {editMode && <EditBar selectedRows={selectedRows} onRowsDeleted={() => viewerRef.current?.clearRows()} />}
       <PaddingNotice />
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
         <SidePanel className="order-2 border-t lg:order-1 lg:w-[290px] lg:border-r lg:border-t-0">
@@ -65,7 +66,7 @@ export default function Visualizer() {
         </SidePanel>
         <section className="order-1 h-[65vh] min-w-0 flex-none bg-white lg:order-2 lg:h-auto lg:flex-1" style={{ background: settings.background }}>
           <AlignmentViewer ref={viewerRef} alignment={alignment} spec={spec} settings={settings} selection={selection}
-            onSelect={setSelection} zoom={zoom} onZoom={setZoom} editMode={editMode} onEdit={applyEdit} />
+            onSelect={setSelection} zoom={zoom} onZoom={setZoom} editMode={editMode} onEdit={applyEdit} onRowSelection={setSelectedRows} />
         </section>
       </div>
       <Dialog open={uploadOpen} onOpenChange={setUploadOpen}>

@@ -73,15 +73,26 @@ export function moveRows(al, rows, to) {
   return { ...al, ids: pick(al.ids), sequences: pick(al.sequences), order: pick(al.order), edited: true };
 }
 
+// Remove the displayed rows `rows` as whole rows; the remaining rows keep their order, contents and columns.
+// Returns null when nothing valid is selected or when no row would remain.
+export function deleteRows(al, rows) {
+  const n = al.sequences.length;
+  const del = new Set(rows);
+  if (!del.size || [...del].some((r) => !Number.isInteger(r) || r < 0 || r >= n) || del.size >= n) return null;
+  const keep = (arr) => arr.filter((_, i) => !del.has(i));
+  const sequences = keep(al.sequences);
+  return { ...al, ids: keep(al.ids), sequences, order: keep(al.order), num_sequences: sequences.length, edited: true };
+}
+
 // Move displayed row `from` to index `to`. Row content is unchanged.
 export const moveRow = (al, from, to) => (from === to ? al : moveRows(al, [from], to));
 
 // Integrity of a working copy against the immutable original. Returns a list of problems (empty = valid).
 export function validate(original, al) {
   const problems = [];
-  const n = original.sequences.length;
-  if (al.sequences.length !== n || al.ids.length !== n || al.order.length !== n) problems.push("row count changed");
-  if (new Set(al.order).size !== n) problems.push("row order is not a permutation");
+  const n = al.sequences.length; // rows may have been deleted, never added
+  if (n < 1 || n > original.sequences.length || al.ids.length !== n || al.order.length !== n || al.num_sequences !== n) problems.push("row count changed");
+  if (new Set(al.order).size !== n || al.order.some((k) => !(k >= 0 && k < original.sequences.length))) problems.push("rows are not distinct original rows");
   al.sequences.forEach((seq, i) => {
     const src = al.order[i];
     if (seq.length !== original.length) problems.push(`row ${i + 1}: length ${seq.length} != ${original.length}`);

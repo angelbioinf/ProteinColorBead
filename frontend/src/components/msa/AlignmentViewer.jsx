@@ -18,7 +18,7 @@ function selectionFrom(a, b, al) {
   return { r0: Math.min(a.r, b.r), r1: Math.max(a.r, b.r), c0: Math.min(a.c, b.c), c1: Math.max(a.c, b.c) };
 }
 
-export const AlignmentViewer = forwardRef(function AlignmentViewer({ alignment, spec, settings, selection, onSelect, zoom, onZoom, editMode = false, onEdit }, ref) {
+export const AlignmentViewer = forwardRef(function AlignmentViewer({ alignment, spec, settings, selection, onSelect, zoom, onZoom, editMode = false, onEdit, onRowSelection }, ref) {
   const scrollRef = useRef(null);
   const canvasRef = useRef(null);
   const anchorRef = useRef(null);
@@ -105,7 +105,9 @@ export const AlignmentViewer = forwardRef(function AlignmentViewer({ alignment, 
     return () => sc.removeEventListener("wheel", onWheel);
   }, [zoomAt]);
 
+  useEffect(() => { onRowSelection?.(edit.selectedRows); }, [edit.selectedRows, onRowSelection]);
   useImperativeHandle(ref, () => ({
+    clearRows: edit.clearRows,
     zoomBy: (f) => {
       const sc = scrollRef.current;
       const L = stateRef.current.layout;
@@ -116,7 +118,7 @@ export const AlignmentViewer = forwardRef(function AlignmentViewer({ alignment, 
       onSelect(null);
       scrollRef.current.scrollTo({ left: 0, top: 0 });
     },
-  }), [zoomAt, onZoom, onSelect]);
+  }), [zoomAt, onZoom, onSelect, edit.clearRows]);
 
   const onMouseDown = (e) => {
     if (e.button !== 0) return;

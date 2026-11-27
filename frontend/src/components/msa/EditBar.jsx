@@ -1,12 +1,12 @@
 import { useEffect } from "react";
-import { Download, Redo2, RotateCcw, Undo2 } from "lucide-react";
+import { Download, Redo2, RotateCcw, Trash2, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { useApp } from "@/context/AppContext";
-import { editedFilename, toFasta } from "@/lib/alignmentEditor";
+import { deleteRows, editedFilename, toFasta } from "@/lib/alignmentEditor";
 
 export function useDownloadEditedFasta() {
   const { alignment, markSaved } = useApp();
@@ -72,7 +72,20 @@ function useUndoShortcuts(undoEdit, redoEdit) {
   }, [undoEdit, redoEdit]);
 }
 
-export const EditBar = () => {
+// Whole selected rows only (identifier selection); residue blocks never count. One undoable step, no confirmation.
+const DeleteRowsButton = ({ rows, onDeleted }) => {
+  const { alignment, applyEdit } = useApp();
+  const next = rows.length ? deleteRows(alignment, rows) : null;
+  const title = !rows.length ? "Select sequence rows by their identifiers first" : next ? `Delete ${rows.length} selected sequence${rows.length > 1 ? "s" : ""}` : "At least one sequence must remain";
+  return (
+    <Button variant="ghost" size="sm" className="h-7 text-xs" disabled={!next} title={title} data-testid="delete-selected-sequences-button"
+      onClick={() => { if (applyEdit(next, null)) onDeleted?.(); }}>
+      <Trash2 className="mr-1 h-3.5 w-3.5" /> Delete selected sequences
+    </Button>
+  );
+};
+
+export const EditBar = ({ selectedRows = [], onRowsDeleted }) => {
   const { undoEdit, redoEdit, canUndo, canRedo, alignment, original, settings } = useApp();
   const download = useDownloadEditedFasta();
   useUndoShortcuts(undoEdit, redoEdit);
@@ -85,6 +98,7 @@ export const EditBar = () => {
       </span>
       <span className="text-amber-900/80 xl:hidden" data-testid="edit-help-compact">Drag residue · Shift+drag block · {settings.show_labels ? "drag ID: reorder" : "IDs on to reorder"}</span>
       <div className="ml-auto flex items-center gap-1">
+        <DeleteRowsButton rows={selectedRows} onDeleted={onRowsDeleted} />
         <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={undoEdit} disabled={!canUndo} title="Undo (Ctrl+Z)" data-testid="undo-edit-button">
           <Undo2 className="mr-1 h-3.5 w-3.5" /> Undo
         </Button>

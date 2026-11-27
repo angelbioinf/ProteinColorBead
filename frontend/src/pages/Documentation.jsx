@@ -75,6 +75,7 @@ export default function Documentation() {
           <Row k="Move selected rows" v="Drag any selected identifier or row handle vertically to move all selected complete rows together. Their relative order, residues and gap patterns are preserved; non-consecutive rows are grouped together at the drop position. Residues are never transferred between sequences." />
           <Row k="Auto-scroll" v="Automatically scroll the alignment when dragging or extending a selection near the viewport edges." />
           <Row k="Undo / Redo" v="Undo or restore previous manual editing operations (Ctrl + Z / Ctrl + Shift + Z)." />
+          <Row k="Delete selected sequences" v="Remove the sequence rows selected by their identifiers (Ctrl/Cmd + click or Shift + click). Alignment length, column numbering and gap-only columns are kept, at least one sequence always remains, and Undo or Restore original brings deleted sequences back." />
           <Row k="Restore original" v="Discard manual alignment edits and restore the original uploaded alignment." />
           <Row k="Download edited FASTA" v="Download the manually edited alignment, preserving residue identities, gap positions, sequence identifiers, and row order." />
           <Row k="View" v="Return to the standard visualizer to inspect and export the edited alignment." />

@@ -6,7 +6,7 @@ import { drawEditOverlay } from "./editOverlay";
 import { useEditInteractions } from "./editInteractions";
 import { ViewerTooltip } from "./ViewerTooltip";
 import { TrackTooltip } from "./TrackTooltip";
-import { columnCounts, updateCounts } from "@/lib/composition";
+import { colorMap, columnCounts, updateCounts } from "@/lib/composition";
 
 export const MIN_ZOOM = 0.1;
 export const MAX_ZOOM = 4;
@@ -57,7 +57,7 @@ export const AlignmentViewer = forwardRef(function AlignmentViewer({ alignment, 
       const sc = scrollRef.current;
       if (!sc || !canvasRef.current || !st.size.w) return;
       const ctx = setupCanvas(canvasRef.current, st.size.w, st.size.h);
-      const o = { w: sc.clientWidth, h: sc.clientHeight, sx: sc.scrollLeft, sy: sc.scrollTop, L: st.layout, al: st.alignment, spec: st.spec, s: st.settings, sel: st.selection, hover: st.hover, counts: st.counts };
+      const o = { w: sc.clientWidth, h: sc.clientHeight, sx: sc.scrollLeft, sy: sc.scrollTop, L: st.layout, al: st.alignment, spec: st.spec, s: st.settings, sel: st.selection, hover: st.hover, counts: st.counts, cmap: colorMap(st.settings) };
       (st.layout.wrapped ? drawWrapped : drawViewer)(ctx, o);
       if (st.editMode) drawEditOverlay(ctx, { ...o, preview: st.preview, rows: st.rows });
     });

@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useApp } from "@/context/AppContext";
 import { FONT_OPTIONS } from "@/lib/settings";
+import { PALETTES } from "@/lib/composition";
 import { BLOCK_COLUMNS_MAX, BLOCK_COLUMNS_MIN, clampBlockColumns } from "@/lib/wrap";
 
 const CONNECTOR_OPTIONS = [
@@ -16,6 +17,37 @@ const CONNECTOR_OPTIONS = [
   ["black", "Black", "#000000"],
   ["none", "None", "transparent"],
 ];
+
+const PALETTE_OPTIONS = [
+  ["original", "Original"],
+  ["pastel", "Pastel"],
+  ["high_contrast", "High contrast"],
+];
+
+// Presentation only: red, blue and yellow change; white, black, gaps and the non-standard pattern never do.
+const ColourSettings = ({ s, set }) => (
+  <div className="space-y-3" data-testid="colour-settings">
+    <div className="grid grid-cols-3 gap-1.5" role="radiogroup" data-testid="palette-options">
+      {PALETTE_OPTIONS.map(([v, label]) => (
+        <button key={v} role="radio" aria-checked={s.palette === v} onClick={() => set("palette", v)} data-testid={`palette-option-${v}`}
+          className={`flex flex-col items-center gap-1 rounded-md border px-1 py-1.5 text-[11px] transition-colors ${s.palette === v ? "border-blue-500 bg-blue-50 text-blue-700" : "border-slate-200 bg-white text-slate-700 hover:border-slate-300"}`}>
+          <span className="whitespace-nowrap">{label}</span>
+          <span className="flex gap-0.5" aria-hidden="true" data-testid={`palette-swatches-${v}`}>
+            {["red", "blue", "yellow"].map((c) => (
+              <span key={c} className="h-2 w-2 rounded-[2px] ring-1 ring-inset ring-black/10" style={{ backgroundColor: PALETTES[v][c] }} data-testid={`palette-swatch-${v}-${c}`} />
+            ))}
+          </span>
+        </button>
+      ))}
+    </div>
+    <SliderRow id="color-intensity" label="Colour intensity" value={s.color_intensity} min={25} max={100} step={1} unit="%" onChange={(v) => set("color_intensity", v)} />
+    <SliderRow id="color-contrast" label="Colour contrast" value={s.color_contrast} min={80} max={130} step={1} unit="%" onChange={(v) => set("color_contrast", v)} />
+    <Button variant="outline" size="sm" className="h-7 w-full text-[11px]" data-testid="reset-colours-button"
+      onClick={() => { set("palette", "original"); set("color_intensity", 100); set("color_contrast", 100); }}>
+      Reset to original colours
+    </Button>
+  </div>
+);
 
 const LAYOUT_OPTIONS = [
   ["continuous", "Continuous"],
@@ -131,8 +163,14 @@ export const SettingsPanel = () => {
           </div>
         </div>
       </Section>
+      <Section title="Colour Settings">
+        <ColourSettings s={s} set={set} />
+      </Section>
       <Section title="Property Colour Visibility">
         <ColourVisibility hidden={s.hidden_colors} onChange={(v) => set("hidden_colors", v)} />
+      </Section>
+      <Section title="Property Barcode">
+        <SwitchRow id="show-property-track" label="Show Property Barcode" checked={!!s.show_property_track} onChange={(v) => set("show_property_track", v)} />
       </Section>
       <Section title="Typography">
         <div className="space-y-2">
@@ -146,12 +184,6 @@ export const SettingsPanel = () => {
         </div>
         <SliderRow id="font-size" label="Residue letter size" value={s.font_size} min={3} max={24} step={0.5} unit=" pt" onChange={(v) => set("font_size", v)} />
         <SliderRow id="label-size" label="Sequence label size" value={s.label_size} min={3} max={30} step={0.5} unit=" pt" onChange={(v) => set("label_size", v)} />
-      </Section>
-      <Section title="Property Barcode">
-        <SwitchRow id="show-property-track" label="Show Property Barcode" checked={!!s.show_property_track} onChange={(v) => set("show_property_track", v)} />
-        <p className="text-[11px] leading-relaxed text-slate-500" data-testid="property-track-note">
-          Composition of each column by symbol category, including gaps, drawn beneath the alignment and included in exports.
-        </p>
       </Section>
       <Section title="Labels & numbering">
         <SwitchRow id="show-labels" label="Sequence identifiers" checked={s.show_labels} onChange={(v) => set("show_labels", v)} />

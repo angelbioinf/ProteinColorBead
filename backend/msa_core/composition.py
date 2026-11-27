@@ -49,18 +49,15 @@ def format_pct(count, n):
 
 
 def column_segments(col_counts):
-    """Stacked segments (start, end, colour, hatched) as exact fractions of the bar; boundaries are cumulative counts / n."""
+    """Stacked segments (start, end, colour, hatched) as exact fractions of the bar; boundaries are cumulative counts / n.
+    Ascending abundance from the top (least abundant first, most abundant at the bottom); ties keep the category order.
+    Polar uncharged is one segment with colour "polar" (drawn split diagonally red/blue)."""
     n = sum(col_counts)
     out, cum = [], 0
-    for k, (_, _, _, fills) in enumerate(CATEGORIES):
+    for k in sorted((k for k in range(len(CATEGORIES)) if col_counts[k]), key=lambda k: (col_counts[k], k)):
         c = col_counts[k]
-        if not c or not n:
-            continue
-        if len(fills) == 2:
-            out.append((cum / n, (cum + c / 2) / n, fills[0], False))
-            out.append(((cum + c / 2) / n, (cum + c) / n, fills[1], False))
-        else:
-            out.append((cum / n, (cum + c) / n, fills[0], k == OTHER))
+        fills = CATEGORIES[k][3]
+        out.append((cum / n, (cum + c) / n, "polar" if len(fills) == 2 else fills[0], k == OTHER))
         cum += c
     return out
 
@@ -80,3 +77,60 @@ def rounded_segment(x0, x1, f0, f1, h, r):
     left = [(x0 + _inset(d, h, r), d) for d in ds]
     right = [(x1 - _inset(d, h, r), d) for d in reversed(ds)]
     return left + right
+
+
+# ---- v3.3.4 colour settings (presentation only; mirrored by frontend lib/composition.js) -----------------------
+PALETTES = {
+    "original": {"red": COLORS["red"], "blue": COLORS["blue"], "yellow": COLORS["yellow"]},
+    "pastel": {"red": "#F07A7A", "blue": "#7A9CF0", "yellow": "#FFF27A"},
+    "high_contrast": {"red": "#D40000", "blue": "#0030C8", "yellow": "#FFD000"},
+}
+WHITE_LETTER_ON_CHROMATIC = "HKRNQSTWY"  # residues whose white letter sits on a red/blue fill
+
+
+def _adjust(hex_color, intensity, contrast):
+    out = []
+    for i in (1, 3, 5):
+        v = 255 - (255 - int(hex_color[i:i + 2], 16)) * intensity
+        v = 128 + (v - 128) * contrast
+        out.append(max(0, min(255, math.floor(v + 0.5))))
+    return "#{:02X}{:02X}{:02X}".format(*out)
+
+
+def chromatic_colors(palette="original", intensity=100, contrast=100):
+    """Effective red/blue/yellow; white, black, gap grey and the 'other' pattern never change."""
+    base = PALETTES.get(palette, PALETTES["original"])
+    return {k: _adjust(v, intensity / 100, contrast / 100) for k, v in base.items()}
+
+
+def color_map(s):
+    """Original hex -> effective hex for the chromatic colours (identity for Original 100/100)."""
+    eff = chromatic_colors(s.get("palette", "original"), s.get("color_intensity", 100), s.get("color_contrast", 100))
+    return {COLORS[k]: v for k, v in eff.items()}
+
+
+def _luminance(hex_color):
+    r, g, b = (int(hex_color[i:i + 2], 16) for i in (1, 3, 5))
+    return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255
+
+
+def letter_color(ch, base, cmap):
+    """Keeps letters legible: white letters on red/blue fills turn black when those fills become light."""
+    light = max(_luminance(cmap.get(COLORS["red"], COLORS["red"])), _luminance(cmap.get(COLORS["blue"], COLORS["blue"]))) > 0.5
+    return COLORS["black"] if light and base == COLORS["white"] and ch in WHITE_LETTER_ON_CHROMATIC else base
+
+
+def split_polar(poly, x0, x1, d0, d1):
+    """Red part of a polar band: the band polygon clipped to the upper-left side of the corner-to-corner diagonal
+    from (x0, d1) to (x1, d0) (depth downward), the same red/blue placement as the Y/W hexagons. Equal areas before
+    outer-corner rounding."""
+    side = lambda x, d: (x1 - x0) * (d - d1) - (d0 - d1) * (x - x0)  # noqa: E731  (<= 0: red side)
+    out = []
+    for (ax_, ad), (bx, bd) in zip(poly, poly[1:] + poly[:1]):
+        sa, sb = side(ax_, ad), side(bx, bd)
+        if sa <= 0:
+            out.append((ax_, ad))
+        if (sa <= 0) != (sb <= 0):
+            t = sa / (sa - sb)
+            out.append((ax_ + t * (bx - ax_), ad + t * (bd - ad)))
+    return out

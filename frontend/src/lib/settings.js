@@ -1,4 +1,5 @@
 import { TRACK_GAP, TRACK_H } from "./composition";
+import LEGEND_METRICS from "./barcodeLegendMetrics.json";
 
 
 export const DEFAULT_SETTINGS = {
@@ -21,7 +22,11 @@ export const DEFAULT_SETTINGS = {
   fig_height: null,
   layout: "continuous",
   block_columns: 60,
-  show_property_track: false,
+  show_property_track: true,
+  palette: "original",
+  color_intensity: 100,
+  color_contrast: 100,
+  include_barcode_legend: true,
 };
 
 const FONT_CSS = {
@@ -35,14 +40,33 @@ const FONT_CSS = {
 export const FONT_OPTIONS = Object.keys(FONT_CSS);
 export const fontCss = (family) => FONT_CSS[family] || FONT_CSS["DejaVu Sans"];
 
+// Mirrors backend render.py BARCODE_LEGEND / barcode_legend_layout; label widths are the renderer's own font metrics.
+const BARCODE_LEGEND_LABELS = LEGEND_METRICS.labels;
+const PT_PER_UNIT = 36;
+const LEGEND_TEXT_X = 0.85; // swatch (0.6) + gap (0.25), figure units
+
+// Height and drawn width (figure units) of the Property Barcode legend; zero when it is not exported.
+export function barcodeLegendSize(widthUnits, s) {
+  if (!(s.show_property_track && s.include_barcode_legend)) return { height: 0, width: 0 };
+  const char = (0.55 * s.label_size) / PT_PER_UNIT;
+  const colW = 1.0 + Math.max(...BARCODE_LEGEND_LABELS.map((t) => t.length)) * char + 0.8;
+  const n = BARCODE_LEGEND_LABELS.length;
+  const perRow = Math.max(2, Math.min(n, Math.floor(widthUnits / colW)));
+  const rowH = Math.max(0.9, (1.8 * s.label_size) / PT_PER_UNIT);
+  const widths = LEGEND_METRICS.widths_at_1pt[s.font_family] || LEGEND_METRICS.widths_at_1pt["DejaVu Sans"];
+  const width = Math.max(...widths.map((w, i) => (i % perRow) * colW + LEGEND_TEXT_X + (s.label_size * w) / PT_PER_UNIT));
+  return { height: 0.6 + Math.ceil(n / perRow) * rowH, width };
+}
+
 // Mirrors backend render.py layout to estimate the plot-area size in inches.
 export function estimateFigure(rows, cols, s) {
   const pad = Math.max(0.75, 0.65 * s.symbol_scale);
   const wu = (cols - 1) * s.h_spacing + 2 * pad;
-  const hu = (rows - 1) * s.v_spacing + 2 * pad + (s.show_property_track ? TRACK_GAP + TRACK_H : 0);
+  const legend = barcodeLegendSize(wu, s);
+  const hu = (rows - 1) * s.v_spacing + 2 * pad + (s.show_property_track ? TRACK_GAP + TRACK_H : 0) + legend.height;
   let unit = s.cell_inches;
   if (s.fig_width && s.fig_height) unit = Math.min(s.fig_width / wu, s.fig_height / hu);
   else if (s.fig_width) unit = s.fig_width / wu;
   else if (s.fig_height) unit = s.fig_height / hu;
-  return { width: wu * unit, height: hu * unit };
+  return { width: Math.max(wu, legend.width) * unit, height: hu * unit };
 }

@@ -28,7 +28,7 @@ const Choice = ({ value, label, note, group }) => (
 );
 
 export const ExportPanel = () => {
-  const { alignment, settings, selection, isEdited } = useApp();
+  const { alignment, settings, selection, isEdited, updateSetting } = useApp();
   const [format, setFormat] = useState("png");
   const [dpi, setDpi] = useState(300);
   const [scope, setScope] = useState("full");
@@ -111,6 +111,12 @@ export const ExportPanel = () => {
         <div>Plot area ≈ {est.width.toFixed(1)} × {est.height.toFixed(1)} in</div>
         {format === "png" && <div>≈ {Math.round(est.width * dpi).toLocaleString()} × {Math.round(est.height * dpi).toLocaleString()} px</div>}
         {settings.show_property_track && <div data-testid="export-track-info">Property Barcode: composition of the {rows} exported sequence{rows === 1 ? "" : "s"} × {cols} column{cols === 1 ? "" : "s"}</div>}
+        {settings.show_property_track && (
+          <label className="mt-1 flex items-center gap-2 text-slate-700" data-testid="include-barcode-legend-row">
+            <input type="checkbox" checked={!!settings.include_barcode_legend} onChange={(e) => updateSetting("include_barcode_legend", e.target.checked)} data-testid="include-barcode-legend-checkbox" />
+            Include Property Barcode legend
+          </label>
+        )}
         {wrapped && <div data-testid="export-wrapped-info">Wrapped: {est.blocks} block{est.blocks === 1 ? "" : "s"} of up to {Math.min(settings.block_columns, cols)} columns</div>}
         {wrapped && format === "pdf" && <div data-testid="export-pdf-pages">{est.pages === null ? "One block exceeds the 200 in PDF page limit" : est.pages === 1 ? "Single PDF page" : `${est.pages} PDF pages (whole blocks per page)`}</div>}
         <div className="mt-1 text-slate-400">+ labels</div>

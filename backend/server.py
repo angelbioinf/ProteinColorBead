@@ -84,6 +84,10 @@ class ExportSettings(BaseModel):
     layout: Literal["continuous", "wrapped"] = "continuous"
     block_columns: int = Field(60, ge=5, le=1000)
     show_property_track: bool = False
+    palette: Literal["original", "pastel", "high_contrast"] = "original"
+    color_intensity: float = Field(100, ge=25, le=100)
+    color_contrast: float = Field(100, ge=80, le=130)
+    include_barcode_legend: bool = False
 
     @field_validator("font_family")
     @classmethod

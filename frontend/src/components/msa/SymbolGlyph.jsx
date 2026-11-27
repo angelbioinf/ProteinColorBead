@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import { drawGroups, setupCanvas } from "@/lib/renderer";
 import { fontCss } from "@/lib/settings";
 
-export const SymbolGlyph = ({ spec, code, size = 44, testId }) => {
+export const SymbolGlyph = ({ spec, code, size = 44, testId, cmap = null }) => {
   const ref = useRef(null);
   useEffect(() => {
     if (!spec || !ref.current) return;
@@ -13,7 +13,8 @@ export const SymbolGlyph = ({ spec, code, size = 44, testId }) => {
       u,
       fontPx: (spec.reference_font_pt / spec.pt_per_unit) * u,
       fontCss: fontCss("DejaVu Sans"),
+      cmap,
     });
-  }, [spec, code, size]);
+  }, [spec, code, size, cmap]);
   return <canvas ref={ref} width={size} height={size} data-testid={testId || `glyph-${code === "-" ? "gap" : code}`} aria-label={`Symbol for ${code}`} />;
 };

@@ -156,13 +156,13 @@ export function drawWrapped(ctx, o) {
       for (let cb = cb0; cb <= last; cb++) pushPoint(groups, seq[a + cb], X(cb), Y(r));
     }
   }
-  drawGroups(ctx, groups, spec, { u, scale: s.symbol_scale, fontPx: (s.font_size / spec.pt_per_unit) * u, fontCss: fontCss(s.font_family), neutral: neutralSet(spec, s.hidden_colors) });
+  drawGroups(ctx, groups, spec, { u, scale: s.symbol_scale, fontPx: (s.font_size / spec.pt_per_unit) * u, fontCss: fontCss(s.font_family), neutral: neutralSet(spec, s.hidden_colors), cmap: o.cmap });
   if (o.counts && L.trackH) {
     for (const { b, top } of visible) {
       const [a, e] = blocks[b];
       const y = top + gridTop + al.num_sequences * cellH + L.trackGap;
       if (y > h || y + L.trackH < 0) continue;
-      drawTrack(ctx, { counts: o.counts, n: al.num_sequences, first: cb0, last: Math.min(cb1, e - a - 1), offset: a, X, y, cellW, trackH: L.trackH, u,
+      drawTrack(ctx, { counts: o.counts, n: al.num_sequences, first: cb0, last: Math.min(cb1, e - a - 1), offset: a, X, y, cellW, trackH: L.trackH, u, cmap: o.cmap,
         hoverC: hover?.zone === "track" && hover.b === b ? hover.c : null });
     }
   }

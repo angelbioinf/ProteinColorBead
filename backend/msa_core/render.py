@@ -18,7 +18,7 @@ from matplotlib.path import Path  # noqa: E402
 from matplotlib.textpath import TextPath  # noqa: E402
 
 from .composition import (  # noqa: E402
-    BAR_GAP_FRACTION, CORNER_FRACTION, OTHER_FILL, SEAM_OVERLAP, OUTLINE_COLOR, WHITE_OUTLINE_COLOR, WHITE_OUTLINE_PT, column_counts, column_segments, rounded_segment,
+    BAR_GAP_FRACTION, CATEGORIES, CORNER_FRACTION, OTHER_FILL, color_map, letter_color, split_polar, SEAM_OVERLAP, OUTLINE_COLOR, WHITE_OUTLINE_COLOR, WHITE_OUTLINE_PT, column_counts, column_segments, rounded_segment,
 )
 from .config import MAX_EXPORT_CELLS, MAX_EXPORT_PIXELS  # noqa: E402
 from .symbols import (  # noqa: E402
@@ -36,13 +36,14 @@ DEFAULT_SETTINGS = {
     "transparent": False, "cell_inches": 0.5, "fig_width": None, "fig_height": None,
     "connector_line": "gray", "hidden_colors": [],
     "layout": "continuous", "block_columns": 60, "show_property_track": False,
+    "palette": "original", "color_intensity": 100, "color_contrast": 100, "include_barcode_legend": False,
 }
 # rcParams are process-global and rc_context is not thread-safe; exports run in a thread pool, so serialise them.
 _MPL_LOCK = threading.Lock()
 TRACK_GAP = 0.25  # Property Barcode: white space between the last row's padding and the barcode (units)
 TRACK_H = 1.0  # Property Barcode bar height (units)
 TRACK_EXTRA = TRACK_GAP + TRACK_H
-TRACK_LABEL = "Property barcode"
+TRACK_LABEL = "Property Barcode"
 WRAP_GAP = 0.5  # vertical white space between consecutive wrapped blocks (units)
 PDF_MAX_PAGE_IN = 200.0  # largest page side supported by common PDF viewers
 
@@ -118,7 +119,8 @@ def _draw_connectors(ax, n, length, hs, vs, mode, lw_k):
     ax.add_collection(lc, autolim=False)
 
 
-def _draw_symbols(ax, groups, scale, lw_k, neutral=frozenset()):
+def _draw_symbols(ax, groups, scale, lw_k, neutral=frozenset(), cmap=None):
+    cmap = cmap or {}
     paths, fcs, ecs, lws = [], [], [], []
     for ch in sorted(groups, key=lambda c: c != GAP_CHAR):
         offs = np.asarray(groups[ch], dtype=float)
@@ -127,7 +129,7 @@ def _draw_symbols(ax, groups, scale, lw_k, neutral=frozenset()):
             f = scale * stroke_inset_factor(outer_r, miter, lw, scale)
             paths.extend(Path(v, codes) for v in verts[None, :, :] * f + offs[:, None, :])
             m = len(offs)
-            fcs += [fc] * m
+            fcs += [cmap.get(fc, fc)] * m
             ecs += [ec or "none"] * m
             lws += [lw * lw_k] * m
     if paths:
@@ -137,14 +139,15 @@ def _draw_symbols(ax, groups, scale, lw_k, neutral=frozenset()):
         ax.add_collection(coll, autolim=False)
 
 
-def _draw_letters(ax, groups, font_units, family, neutral=frozenset()):
+def _draw_letters(ax, groups, font_units, family, neutral=frozenset(), cmap=None):
+    cmap = cmap or {}
     by_color = defaultdict(lambda: ([], []))
     for ch, offs in groups.items():
         if ch == GAP_CHAR:
             continue
         v, codes = _glyph(ch, family)
         offs = np.asarray(offs, dtype=float)
-        bucket = by_color[_font_color(ch, neutral)]
+        bucket = by_color[letter_color(ch, _font_color(ch, neutral), cmap)]
         bucket[0].append((v[None, :, :] * font_units + offs[:, None, :]).reshape(-1, 2))
         bucket[1].append(np.tile(codes, len(offs)))
     for color, (vs, cs) in by_color.items():
@@ -198,7 +201,8 @@ def render_alignment(ids, seqs, col_offset=0, settings=None, fmt="png", dpi=300)
     hs, vs, scale = s["h_spacing"], s["v_spacing"], s["symbol_scale"]
     pad = max(0.75, 0.65 * scale)
     wu = (length - 1) * hs + 2 * pad
-    hu = (n - 1) * vs + 2 * pad + (TRACK_EXTRA if s["show_property_track"] else 0)
+    legend_h = barcode_legend_layout((length - 1) * hs + 2 * pad, s["label_size"])[4] if s["show_property_track"] and s["include_barcode_legend"] else 0
+    hu = (n - 1) * vs + 2 * pad + (TRACK_EXTRA if s["show_property_track"] else 0) + legend_h
     total_hu = hu  # figures contain only the alignment (no legend)
 
     unit_in = s["cell_inches"]
@@ -228,7 +232,7 @@ def render_alignment(ids, seqs, col_offset=0, settings=None, fmt="png", dpi=300)
         ax = fig.add_axes([0, 0, 1, 1])
         ax.set_facecolor(bg)
         ax.set_xlim(-pad, (length - 1) * hs + pad)
-        ax.set_ylim(-pad - (TRACK_EXTRA if s["show_property_track"] else 0), (n - 1) * vs + pad)
+        ax.set_ylim(-pad - (TRACK_EXTRA if s["show_property_track"] else 0) - legend_h, (n - 1) * vs + pad)
         for sp in ax.spines.values():
             sp.set_visible(False)
 
@@ -239,11 +243,14 @@ def render_alignment(ids, seqs, col_offset=0, settings=None, fmt="png", dpi=300)
                 groups[ch].append((j * hs, y))
         _draw_connectors(ax, n, length, hs, vs, s["connector_line"], k)
         neutral = neutral_residues(s["hidden_colors"])
-        _draw_symbols(ax, groups, scale, k, neutral)
-        _draw_letters(ax, groups, s["font_size"] / PT_PER_UNIT, s["font_family"], neutral)
+        cmap = color_map(s)
+        _draw_symbols(ax, groups, scale, k, neutral, cmap)
+        _draw_letters(ax, groups, s["font_size"] / PT_PER_UNIT, s["font_family"], neutral, cmap)
         track = s["show_property_track"]
         if track:
-            _draw_property_track(ax, seqs, hs, -pad - TRACK_GAP, k)
+            _draw_property_track(ax, seqs, hs, -pad - TRACK_GAP, k, cmap)
+            if s["include_barcode_legend"]:
+                _draw_barcode_legend(ax, -pad, -pad - TRACK_EXTRA, wu, s, k, cmap)
 
         if s["show_labels"]:
             ax.set_yticks([(n - 1 - i) * vs for i in range(n)] + ([-pad - TRACK_GAP - TRACK_H / 2] if track else []))
@@ -269,7 +276,8 @@ def render_alignment(ids, seqs, col_offset=0, settings=None, fmt="png", dpi=300)
     return buf.getvalue()
 
 
-def _draw_property_track(ax, seqs, hs, y_top, k):
+def _draw_property_track(ax, seqs, hs, y_top, k, cmap=None):
+    cmap = cmap or {}
     """One stacked composition bar per column (97% of the column pitch, centred), top-to-bottom in category order (vector shapes).
     No frame or baseline: only white hydrophobic segments get a thin light-grey outline. Each bar's outer corners are
     softly rounded; joins between segments stay straight."""
@@ -282,11 +290,62 @@ def _draw_property_track(ax, seqs, hs, y_top, k):
         for i, (f0, f1, color, hatch) in enumerate(segs):
             # Fill extends slightly under the next segment (drawn on top) so anti-aliasing leaves no hairline seams.
             fill_end = f1 if i == len(segs) - 1 else min(1.0, f1 + SEAM_OVERLAP)
-            (hatched if hatch else plain).append([(x, y_top - d) for x, d in rounded_segment(x0, x1, f0, fill_end, TRACK_H, r)])
-            if not hatch:
-                plain_c.append(color)
+            band = rounded_segment(x0, x1, f0, fill_end, TRACK_H, r)
+            (hatched if hatch else plain).append([(x, y_top - d) for x, d in band])
+            if color == "polar":  # blue band, then its red upper-left half on top (corner-to-corner diagonal)
+                plain_c.append(cmap.get(COLORS["blue"], COLORS["blue"]))
+                red = split_polar(rounded_segment(x0, x1, f0, f1, TRACK_H, r), x0, x1, f0 * TRACK_H, f1 * TRACK_H)
+                plain.append([(x, y_top - d) for x, d in red])
+                plain_c.append(cmap.get(COLORS["red"], COLORS["red"]))
+            elif not hatch:
+                plain_c.append(cmap.get(color, color))
             if color == COLORS["white"]:
                 outlines.append([(x, y_top - d) for x, d in rounded_segment(x0, x1, f0, f1, TRACK_H, r)])
+    for verts, kw in ((plain, {"facecolors": plain_c, "edgecolors": "none"}),
+                      (hatched, {"facecolors": OTHER_FILL, "edgecolors": OUTLINE_COLOR, "hatch": "////", "linewidths": 0}),
+                      (outlines, {"facecolors": "none", "edgecolors": WHITE_OUTLINE_COLOR, "linewidths": WHITE_OUTLINE_PT * k})):
+        if verts:
+            pc = PolyCollection(verts, **kw)
+            pc.set_clip_on(False)
+            ax.add_collection(pc, autolim=False)
+
+
+BARCODE_LEGEND = [("hydrophobic", "Hydrophobic"), ("negative", "Negatively ionizable"), ("positive", "Positively ionizable"),
+                  ("polar", "Polar uncharged"), ("sulfur", "Sulfur-containing"), ("special", "Glycine / Proline"),
+                  ("gap", "Gaps"), ("other", "Other / Non-standard (X, B, Z, U, O)")]
+
+
+def barcode_legend_layout(width_units, label_size):
+    """(per_row, rows, column width, row height, total height) of the Property Barcode legend, in figure units."""
+    char = 0.55 * label_size / PT_PER_UNIT
+    col_w = 1.0 + max(len(t) for _, t in BARCODE_LEGEND) * char + 0.8
+    per_row = max(2, min(len(BARCODE_LEGEND), int(width_units // col_w)))  # at least two entries per row
+    rows = math.ceil(len(BARCODE_LEGEND) / per_row)
+    row_h = max(0.9, 1.8 * label_size / PT_PER_UNIT)
+    return per_row, rows, col_w, row_h, 0.6 + rows * row_h
+
+
+def _draw_barcode_legend(ax, x_left, y_top, width_units, s, k, cmap):
+    """Swatches drawn with the barcode's own fills, diagonal split, outline and hatch, followed by their labels."""
+    per_row, _, col_w, row_h, _ = barcode_legend_layout(width_units, s["label_size"])
+    fills = {key: f for key, _, _, f in CATEGORIES}
+    sw = 0.6
+    plain, plain_c, hatched, outlines = [], [], [], []
+    for i, (key, label) in enumerate(BARCODE_LEGEND):
+        x = x_left + (i % per_row) * col_w
+        yc = y_top - 0.6 - (i // per_row + 0.5) * row_h
+        box = [(x, yc + sw / 2), (x + sw, yc + sw / 2), (x + sw, yc - sw / 2), (x, yc - sw / 2)]
+        if key == "polar":
+            plain += [box, [(x, yc + sw / 2), (x + sw, yc + sw / 2), (x, yc - sw / 2)]]
+            plain_c += [cmap.get(COLORS["blue"], COLORS["blue"]), cmap.get(COLORS["red"], COLORS["red"])]
+        elif key == "other":
+            hatched.append(box)
+        else:
+            plain.append(box)
+            plain_c.append(cmap.get(fills[key][0], fills[key][0]))
+            if key == "hydrophobic":
+                outlines.append(box)
+        ax.text(x + sw + 0.25, yc, label, ha="left", va="center", fontsize=s["label_size"] * k, family=s["font_family"])
     for verts, kw in ((plain, {"facecolors": plain_c, "edgecolors": "none"}),
                       (hatched, {"facecolors": OTHER_FILL, "edgecolors": OUTLINE_COLOR, "hatch": "////", "linewidths": 0}),
                       (outlines, {"facecolors": "none", "edgecolors": WHITE_OUTLINE_COLOR, "linewidths": WHITE_OUTLINE_PT * k})):
@@ -317,19 +376,21 @@ def _stack_height(g, nblocks):
     return nblocks * g["block_h"] + (nblocks - 1) * WRAP_GAP
 
 
-def _wrapped_figure(ids, seqs, blocks, first, s, g, unit_in, k):
+def _wrapped_figure(ids, seqs, blocks, first, s, g, unit_in, k, last=True):
     """One figure holding `blocks` stacked vertically, each with its column-range header and repeated identifiers."""
     n = len(seqs)
     hs, vs, pad = s["h_spacing"], s["v_spacing"], g["pad"]
     hu = _stack_height(g, len(blocks))
+    legend = last and s["show_property_track"] and s["include_barcode_legend"]  # one legend, after the final block
+    legend_top, legend_h = 0.0, barcode_legend_layout(g["wu"], s["label_size"])[4] if legend else 0.0
     label_pt = s["label_size"] * k
-    fig = Figure(figsize=(g["wu"] * unit_in, hu * unit_in))
+    fig = Figure(figsize=(g["wu"] * unit_in, (hu + legend_h) * unit_in))
     bg = "none" if s["transparent"] else s["background"]
     fig.patch.set_facecolor(bg)
     ax = fig.add_axes([0, 0, 1, 1])
     ax.set_facecolor(bg)
     ax.set_xlim(-pad, (g["bw"] - 1) * hs + pad)
-    ax.set_ylim(0, hu)
+    ax.set_ylim(-legend_h, hu)
     ax.axis("off")
     groups = defaultdict(list)
     segs, ticks = [], []
@@ -350,7 +411,7 @@ def _wrapped_figure(ids, seqs, blocks, first, s, g, unit_in, k):
                             va="center_baseline", fontsize=label_pt, family=s["font_family"])
         if s["show_property_track"]:
             y_track = y0 - (n - 1) * vs - pad - TRACK_GAP
-            _draw_property_track(ax, [seq[a:e] for seq in seqs], hs, y_track, k)
+            _draw_property_track(ax, [seq[a:e] for seq in seqs], hs, y_track, k, color_map(s))
             if s["show_labels"]:
                 ax.annotate(TRACK_LABEL, (-pad, y_track - TRACK_H / 2), xytext=(-4 * k, 0), textcoords="offset points", ha="right",
                             va="center_baseline", fontsize=label_pt, family=s["font_family"])
@@ -370,8 +431,10 @@ def _wrapped_figure(ids, seqs, blocks, first, s, g, unit_in, k):
         tc.set_clip_on(False)
         ax.add_collection(tc, autolim=False)
     neutral = neutral_residues(s["hidden_colors"])
-    _draw_symbols(ax, groups, s["symbol_scale"], k, neutral)
-    _draw_letters(ax, groups, s["font_size"] / PT_PER_UNIT, s["font_family"], neutral)
+    _draw_symbols(ax, groups, s["symbol_scale"], k, neutral, color_map(s))
+    _draw_letters(ax, groups, s["font_size"] / PT_PER_UNIT, s["font_family"], neutral, color_map(s))
+    if legend:
+        _draw_barcode_legend(ax, -pad, legend_top, g["wu"], s, k, color_map(s))
     return fig
 
 
@@ -419,7 +482,7 @@ def _render_wrapped(ids, seqs, col_offset, s, fmt, dpi):
             )
         with PdfPages(buf) as pdf:
             for p in range(0, len(blocks), per_page):
-                pdf.savefig(_wrapped_figure(ids, seqs, blocks[p:p + per_page], first, s, g, unit_in, k), **save)
+                pdf.savefig(_wrapped_figure(ids, seqs, blocks[p:p + per_page], first, s, g, unit_in, k, p + per_page >= len(blocks)), **save)
     return buf.getvalue()
 
 

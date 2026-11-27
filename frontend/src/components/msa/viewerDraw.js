@@ -147,7 +147,7 @@ export function drawViewer(ctx, o) {
     }
     ctx.stroke();
   }
-  drawGroups(ctx, groups, spec, { u, scale: s.symbol_scale, fontPx: (s.font_size / spec.pt_per_unit) * u, fontCss: fontCss(s.font_family), neutral: neutralSet(spec, s.hidden_colors) });
+  drawGroups(ctx, groups, spec, { u, scale: s.symbol_scale, fontPx: (s.font_size / spec.pt_per_unit) * u, fontCss: fontCss(s.font_family), neutral: neutralSet(spec, s.hidden_colors), cmap: o.cmap });
   if (sel) {
     const x = labelW + sel.c0 * cellW - sx;
     const y = rulerH + sel.r0 * cellH - sy;
@@ -165,7 +165,7 @@ export function drawViewer(ctx, o) {
   const trackY = rulerH + al.num_sequences * cellH + L.trackGap - sy;
   const trackVisible = o.counts && L.trackH && trackY < h && trackY + L.trackH > rulerH;
   if (trackVisible) {
-    drawTrack(ctx, { counts: o.counts, n: al.num_sequences, first: c0, last: c1, X, y: trackY, cellW, trackH: L.trackH, u, hoverC: hover?.zone === "track" ? hover.c : null });
+    drawTrack(ctx, { counts: o.counts, n: al.num_sequences, first: c0, last: c1, X, y: trackY, cellW, trackH: L.trackH, u, cmap: o.cmap, hoverC: hover?.zone === "track" ? hover.c : null });
   }
   ctx.restore();
 

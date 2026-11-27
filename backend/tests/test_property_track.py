@@ -39,9 +39,9 @@ def globin():
 def spy_tracks(monkeypatch):
     calls = []
 
-    def spy(ax, seqs, hs, y_top, k):
+    def spy(ax, seqs, hs, y_top, k, cmap=None):
         calls.append({"seqs": list(seqs), "y_top": y_top, "k": k, "segments": [column_segments(c) for c in column_counts(seqs)]})
-        return ORIG_TRACK(ax, seqs, hs, y_top, k)
+        return ORIG_TRACK(ax, seqs, hs, y_top, k, cmap)
 
     monkeypatch.setattr(render, "_draw_property_track", spy)
     return calls
@@ -89,13 +89,56 @@ def test_known_columns(case):
         assert [(round(a, 10), round(b, 10), col) for a, b, col, _ in segs] == [tuple(s) for s in case["segments"]]
 
 
-def test_polar_split_equal_halves_without_double_counting():
+def test_polar_is_one_segment_split_diagonally_with_equal_areas():
+    from msa_core.composition import split_polar
     counts = column_counts(as_column_seqs("NQSAAAAAAA"))[0]
     assert counts[4] == 3 and sum(counts) == 10
     segs = column_segments(counts)
-    red, blue = [s for s in segs if s[0] >= 0.7 - 1e-12]
-    assert red[2] == COLORS["red"] and blue[2] == COLORS["blue"]
-    assert red[1] - red[0] == pytest.approx(0.15) and blue[1] - blue[0] == pytest.approx(0.15)
+    assert [s[2] for s in segs] == ["polar", COLORS["white"]] and segs[0][:2] == (0, 0.3)
+    for f0, f1 in [(0, 0.05), (0.2, 0.3), (0.25, 0.75), (0, 1)]:
+        band = [(0, f0), (1, f0), (1, f1), (0, f1)]
+        red = split_polar(band, 0, 1, f0, f1)
+        area = lambda p: abs(sum(x0 * y1 - x1 * y0 for (x0, y0), (x1, y1) in zip(p, p[1:] + p[:1]))) / 2  # noqa: E731
+        assert area(red) == pytest.approx(area(band) / 2), "red and blue halves have equal area"
+        assert (0, f0) in red and (1, f1) not in red, "red upper-left, blue lower-right (as the Y/W hexagons)"
+
+
+ORDERING = json.loads((ROOT / "frontend" / "src" / "lib" / "__fixtures__" / "property_track_cases.json").read_text())["ordering_cases"]
+
+
+@pytest.mark.parametrize("case", ORDERING, ids=[c["name"] for c in ORDERING])
+def test_ascending_abundance_order(case):
+    counts = column_counts(as_column_seqs(case["column"]))[0]
+    keys = [CATEGORIES[k][0] for k in sorted((k for k in range(8) if counts[k]), key=lambda k: (counts[k], k))]
+    assert keys == case["expected_keys"]
+    segs = column_segments(counts)
+    assert len(segs) == len(keys) and [round(b - a, 9) for a, b, _, _ in segs] == sorted(round(b - a, 9) for a, b, _, _ in segs)
+
+
+def test_colour_settings_identity_and_transform():
+    from msa_core.composition import chromatic_colors, color_map, letter_color
+    assert chromatic_colors() == {"red": COLORS["red"], "blue": COLORS["blue"], "yellow": COLORS["yellow"]}
+    assert all(k == v for k, v in color_map({}).items()), "Original 100/100 reproduces the original colours exactly"
+    assert chromatic_colors("pastel", 50, 120) == {"red": "#FFC9C9", "blue": "#C9DDFF", "yellow": "#FFFFC9"}
+    assert chromatic_colors("high_contrast", 100, 130)["blue"] == "#0018DE" and chromatic_colors("high_contrast")["red"] == "#D40000"
+    assert letter_color("K", COLORS["white"], color_map({})) == COLORS["white"]
+    assert letter_color("K", COLORS["white"], color_map({"palette": "pastel"})) == COLORS["black"], "legible on light blue"
+    assert letter_color("G", COLORS["white"], color_map({"palette": "pastel"})) == COLORS["white"], "black diamond keeps white letters"
+
+
+def test_barcode_legend_once_with_all_eight_categories(globin):
+    ids, seqs = globin
+    st = {**TRACK, "include_barcode_legend": True}
+    labels = [lab for _, lab in render.BARCODE_LEGEND]
+    assert len(labels) == 8
+    for extra in ({}, {"layout": "wrapped", "block_columns": 40}):
+        svg = render_alignment(ids, seqs, 0, {**st, **extra}, "svg", 72).decode()
+        assert all(svg.count(f">{lab}</text>") == 1 for lab in labels), "one legend, all 8 categories"
+    no = render_alignment(ids, seqs, 0, {"include_barcode_legend": True}, "svg", 72).decode()
+    assert "Polar uncharged</text>" not in no, "no legend without the barcode"
+    a = Image.open(io.BytesIO(render_alignment(ids, seqs, 0, TRACK, "png", 72)))
+    b = Image.open(io.BytesIO(render_alignment(ids, seqs, 0, st, "png", 72)))
+    assert b.height > a.height and abs(b.width - a.width) <= 2
 
 
 def test_every_column_sums_to_one_on_a_real_alignment(globin):
@@ -168,9 +211,9 @@ def test_symbols_unchanged_when_track_enabled(monkeypatch, globin):
     ids, seqs = globin
     seen = []
 
-    def spy(ax, groups, scale, k, neutral=frozenset()):
+    def spy(ax, groups, scale, k, neutral=frozenset(), cmap=None):
         seen.append(({c: list(v) for c, v in groups.items()}, scale, k, neutral))
-        return ORIG_SYMBOLS(ax, groups, scale, k, neutral)
+        return ORIG_SYMBOLS(ax, groups, scale, k, neutral, cmap)
 
     monkeypatch.setattr(render, "_draw_symbols", spy)
     for st in ({}, TRACK, {"layout": "wrapped"}, {**TRACK, "layout": "wrapped"}):
@@ -183,7 +226,7 @@ def test_svg_track_is_vector_with_label(globin):
     ids, seqs = globin
     svg = render_alignment(ids, seqs, 0, TRACK, "svg", 72).decode()
     assert "<image" not in svg
-    assert ">Property barcode</text>" in svg
+    assert ">Property Barcode</text>" in svg
     assert svg.count('id="PolyCollection_') >= 2
 
 
@@ -213,16 +256,16 @@ def test_api_exports_with_track(globin, layout, fmt, magic):
     assert r.status_code == 200, r.text
     assert r.content.startswith(magic)
     if fmt == "svg":
-        assert b">Property barcode</text>" in r.content
+        assert b">Property Barcode</text>" in r.content
 
 
 def test_only_white_segments_are_outlined(monkeypatch):
     from matplotlib.colors import to_hex
     seen = []
 
-    def spy(ax, seqs, hs, y_top, k):
+    def spy(ax, seqs, hs, y_top, k, cmap=None):
         before = len(ax.collections)
-        ORIG_TRACK(ax, seqs, hs, y_top, k)
+        ORIG_TRACK(ax, seqs, hs, y_top, k, cmap)
         seen.append((ax.collections[before:], k))
 
     monkeypatch.setattr(render, "_draw_property_track", spy)
@@ -315,9 +358,9 @@ def test_bars_have_uniform_3_percent_gap_and_stay_centred(monkeypatch):
     from msa_core.composition import BAR_GAP_FRACTION
     seen = []
 
-    def spy(ax, seqs, hs, y_top, k):
+    def spy(ax, seqs, hs, y_top, k, cmap=None):
         before = len(ax.collections)
-        ORIG_TRACK(ax, seqs, hs, y_top, k)
+        ORIG_TRACK(ax, seqs, hs, y_top, k, cmap)
         seen.append((ax.collections[before], hs))
 
     monkeypatch.setattr(render, "_draw_property_track", spy)

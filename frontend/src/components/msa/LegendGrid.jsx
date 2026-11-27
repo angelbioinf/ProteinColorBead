@@ -1,10 +1,10 @@
 import { SymbolGlyph } from "./SymbolGlyph";
 
-export const LegendStrip = ({ spec, size = 40 }) => (
+export const LegendStrip = ({ spec, size = 40, cmap = null }) => (
   <div className="flex flex-wrap gap-x-1 gap-y-3" data-testid="legend-strip">
     {[...spec.legend_order, "-"].map((c) => (
       <div key={c} className="flex w-12 flex-col items-center">
-        <SymbolGlyph spec={spec} code={c} size={size} testId={`legend-strip-${c === "-" ? "gap" : c}`} />
+        <SymbolGlyph spec={spec} code={c} size={size} cmap={cmap} testId={`legend-strip-${c === "-" ? "gap" : c}`} />
         <span className="mt-0.5 font-mono text-[10px] text-slate-500">{c === "-" ? "gap" : spec.residues[c].three}</span>
       </div>
     ))}

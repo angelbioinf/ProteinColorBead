@@ -1,5 +1,6 @@
 // Wrapped alignment layout helpers; mirror backend msa_core/render.py (wrap_blocks, wrapped_geometry).
 import { TRACK_GAP, TRACK_H } from "./composition";
+import { barcodeLegendSize } from "./settings";
 export const BLOCK_COLUMNS_MIN = 5;
 export const BLOCK_COLUMNS_MAX = 1000;
 const PT_PER_UNIT = 36;
@@ -35,7 +36,8 @@ export function estimateWrapped(rows, cols, s) {
   else if (s.fig_width) unit = s.fig_width / wu;
   else if (s.fig_height) unit = s.fig_height / hu;
   const height = hu * unit;
+  const legend = barcodeLegendSize(wu, s); // drawn once, below the final block; not part of size scaling or paging
   const perPage = Math.floor(((PDF_MAX_PAGE_IN - 0.4) / unit + WRAP_GAP) / (blockH + WRAP_GAP));
   const pages = height + 0.4 <= PDF_MAX_PAGE_IN ? 1 : perPage >= 1 ? Math.ceil(nb / perPage) : null;
-  return { width: wu * unit, height, blocks: nb, pages };
+  return { width: Math.max(wu, legend.width) * unit, height: height + legend.height * unit, blocks: nb, pages };
 }

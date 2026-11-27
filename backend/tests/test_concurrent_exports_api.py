@@ -60,4 +60,4 @@ def test_concurrent_exports_match_solo():
             assert r.content == solo[j] or abs(len(r.content) - len(solo[j])) < 64, f"png job differs"
     s0 = par[0].text
     assert ">-5</text>" in s0 or ">\u22125</text>" in s0
-    assert "Property barcode" in par[1].text
+    assert "Property Barcode" in par[1].text

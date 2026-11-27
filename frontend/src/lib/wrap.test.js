@@ -3,7 +3,7 @@ import { blockHeader, clampBlockColumns, estimateWrapped, wrapBlocks } from "./w
 import { hitTestWrapped, wrappedLayout } from "../components/msa/viewerWrapped";
 import { initWorking, moveBlock, moveRows } from "./alignmentEditor";
 
-const S = { ...DEFAULT_SETTINGS, layout: "wrapped" };
+const S = { ...DEFAULT_SETTINGS, layout: "wrapped", show_property_track: false };
 
 describe("block splitting", () => {
   test("exact multiple: 240 columns, 60 per block", () => {
@@ -77,5 +77,41 @@ describe("wrapped viewer coordinates", () => {
     expect(ed.ids[h.r]).toBe("b");
     expect(ed.sequences[h.r][h.c]).toBe("-");
     expect(ed.sequences[1]).toBe("ACDEFGHIKL");
+  });
+});
+
+// Reference figure sizes (inches) measured from the backend renderer for the same alignment shapes.
+describe("export size estimate includes the Property Barcode legend", () => {
+  const { estimateFigure } = require("./settings");
+  const base = { ...DEFAULT_SETTINGS, show_property_track: true };
+  test.each([
+    ["continuous", true, 7.625], ["continuous", false, 6.875],
+    ["wrapped", true, 23.6604], ["wrapped", false, 22.4604],
+  ])("%s layout, legend %s", (layout, leg, h) => {
+    const s = { ...base, layout, include_barcode_legend: leg };
+    const est = layout === "wrapped" ? estimateWrapped(12, 121, s) : estimateFigure(12, 121, s);
+    expect(est.height).toBeCloseTo(h, 3);
+    expect(est.width).toBeCloseTo(layout === "wrapped" ? 28.775 : 57.75, 3);
+  });
+  test("fixed figure height scales the legend with the figure", () => {
+    const est = estimateFigure(12, 121, { ...base, include_barcode_legend: true, fig_height: 8 });
+    expect(est.height).toBeCloseTo(8, 3);
+    expect(est.width).toBeCloseTo(60.5902, 3);
+  });
+  test("a legend wider than a narrow alignment widens the estimate", () => {
+    const est = estimateFigure(12, 6, { ...base, include_barcode_legend: true, label_size: 14 });
+    expect(est.height).toBeCloseTo(8.975, 3);
+    expect(est.width).toBeCloseTo(8.6401, 3); // vector-export legend extent from the backend
+  });
+  test.each([
+    ["DejaVu Sans", 10, 6, 0.5, 6.549], ["Liberation Sans", 14, 6, 0.5, 8.2863], ["DejaVu Serif", 8, 3, 0.3, 3.3305],
+    ["Liberation Serif", 10, 6, 0.5, 6.1384], ["DejaVu Sans Mono", 14, 6, 0.5, 9.3859],
+  ])("legend width uses %s label metrics (size %d)", (font_family, label_size, cols, cell_inches, pdfWidth) => {
+    const est = estimateFigure(4, cols, { ...base, include_barcode_legend: true, font_family, label_size, cell_inches });
+    expect(Math.abs(est.width - pdfWidth)).toBeLessThan(0.005);
+  });
+  test("no legend height without the barcode", () => {
+    const s = { ...base, show_property_track: false, include_barcode_legend: true };
+    expect(estimateFigure(12, 110, s).height).toBeCloseTo(estimateFigure(12, 110, { ...s, include_barcode_legend: false }).height, 6);
   });
 });

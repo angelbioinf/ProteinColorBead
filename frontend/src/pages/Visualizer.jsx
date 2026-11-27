@@ -1,6 +1,13 @@
 import { useRef, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { useApp } from "@/context/AppContext";
+import { colorMap } from "@/lib/composition";
+
+// The visualizer legend follows the selected colour settings (the Methodology page keeps the original colours).
+const VisualizerLegend = ({ spec }) => {
+  const { settings } = useApp();
+  return <LegendStrip spec={spec} size={36} cmap={colorMap(settings)} />;
+};
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { AlignmentViewer } from "@/components/msa/AlignmentViewer";
@@ -21,7 +28,7 @@ function EmptyWorkspace({ spec }) {
         Sequences must already be aligned. The file is parsed with Biopython, validated, and then deleted from the server.
       </p>
       <div className="mt-8"><UploadZone /></div>
-      {spec && <div className="mt-12 border-t border-slate-200 pt-8"><LegendStrip spec={spec} size={36} /></div>}
+      {spec && <div className="mt-12 border-t border-slate-200 pt-8"><VisualizerLegend spec={spec} /></div>}
     </div>
   );
 }

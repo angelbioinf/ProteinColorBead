@@ -26,7 +26,7 @@
    ]
   },
   {
-   "name": "one polar residue among ten = 10%, drawn as 5% red + 5% blue",
+   "name": "one polar residue among ten = 10%, one diagonally split segment at the top (least abundant)",
    "column": "NAAAAAAAAA",
    "counts": [
     9,
@@ -51,18 +51,13 @@
    "segments": [
     [
      0.0,
-     0.9,
-     "#FFFFFF"
+     0.1,
+     "polar"
     ],
     [
-     0.9,
-     0.95,
-     "#FF0000"
-    ],
-    [
-     0.95,
+     0.1,
      1.0,
-     "#0000FF"
+     "#FFFFFF"
     ]
    ]
   },
@@ -123,13 +118,8 @@
    "segments": [
     [
      0.0,
-     0.5,
-     "#FF0000"
-    ],
-    [
-     0.5,
      1.0,
-     "#0000FF"
+     "polar"
     ]
    ]
   },
@@ -601,6 +591,37 @@
      27.6,
      0
     ]
+   ]
+  }
+ ],
+ "ordering_cases": [
+  {
+   "name": "ascending, least abundant at the top",
+   "column": "AAAADDKKKG",
+   "expected_keys": [
+    "special",
+    "negative",
+    "positive",
+    "hydrophobic"
+   ]
+  },
+  {
+   "name": "ties keep the category order",
+   "column": "ADKC",
+   "expected_keys": [
+    "hydrophobic",
+    "negative",
+    "positive",
+    "sulfur"
+   ]
+  },
+  {
+   "name": "gaps and other sorted with the rest",
+   "column": "---XXA",
+   "expected_keys": [
+    "hydrophobic",
+    "other",
+    "gap"
    ]
   }
  ]

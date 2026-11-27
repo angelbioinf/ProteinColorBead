@@ -37,13 +37,13 @@ def capture(monkeypatch, ids, seqs, settings, fmt="svg", col_offset=0):
     calls = {"symbols": [], "letters": [], "texts": []}
     orig_s, orig_l = ORIG_SYMBOLS, ORIG_LETTERS
 
-    def sym(ax, groups, scale, k, neutral=frozenset()):
+    def sym(ax, groups, scale, k, neutral=frozenset(), cmap=None):
         calls["symbols"].append(({c: list(v) for c, v in groups.items()}, scale, k, neutral))
-        return orig_s(ax, groups, scale, k, neutral)
+        return orig_s(ax, groups, scale, k, neutral, cmap)
 
-    def let(ax, groups, font_units, family, neutral=frozenset()):
+    def let(ax, groups, font_units, family, neutral=frozenset(), cmap=None):
         calls["letters"].append((font_units, family, neutral))
-        return orig_l(ax, groups, font_units, family, neutral)
+        return orig_l(ax, groups, font_units, family, neutral, cmap)
 
     monkeypatch.setattr(render, "_draw_symbols", sym)
     monkeypatch.setattr(render, "_draw_letters", let)

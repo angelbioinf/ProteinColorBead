@@ -1,3 +1,4 @@
+import { letterColor } from "./composition";
 // Canvas renderer for the Venn symbol spec served by /api/symbols (same geometry as the Matplotlib export).
 const D2R = Math.PI / 180;
 
@@ -23,7 +24,7 @@ export const symbolFor = (spec, ch) => (ch === spec.gap_char ? spec.gap : spec.r
 // Residues shown neutral (white fill, black outline/letter) for the hidden property colour groups.
 export const neutralSet = (spec, hidden = []) => new Set(hidden.flatMap((g) => spec.color_groups?.[g] || []));
 
-export function drawGroups(ctx, groups, spec, { u, scale = 1, fontPx, fontCss, letters = true, neutral }) {
+export function drawGroups(ctx, groups, spec, { u, scale = 1, fontPx, fontCss, letters = true, neutral, cmap = null }) {
   const k = u * scale;
   const chars = [...groups.keys()].sort((a, b) => (a === spec.gap_char ? -1 : b === spec.gap_char ? 1 : 0));
   for (const ch of chars) {
@@ -37,7 +38,7 @@ export function drawGroups(ctx, groups, spec, { u, scale = 1, fontPx, fontCss, l
       const f = stroked ? 1 - (part.miter * (part.lw / spec.pt_per_unit)) / 2 / (part.outer_r * scale) : 1;
       ctx.beginPath();
       for (let i = 0; i < xy.length; i += 2) addPart(ctx, part, xy[i], xy[i + 1], k * f);
-      ctx.fillStyle = part.fill;
+      ctx.fillStyle = (cmap && cmap[part.fill?.toUpperCase()]) || part.fill;
       ctx.fill();
       if (stroked) {
         ctx.lineWidth = (part.lw / spec.pt_per_unit) * u;
@@ -54,7 +55,7 @@ export function drawGroups(ctx, groups, spec, { u, scale = 1, fontPx, fontCss, l
   for (const ch of chars) {
     if (ch === spec.gap_char) continue;
     const sym = spec.residues[ch];
-    ctx.fillStyle = !sym ? spec.unknown_font_color : neutral?.has(ch) && sym.neutral_parts ? spec.colors.black : sym.font_color;
+    ctx.fillStyle = !sym ? spec.unknown_font_color : neutral?.has(ch) && sym.neutral_parts ? spec.colors.black : letterColor(ch, sym.font_color, cmap);
     const xy = groups.get(ch);
     for (let i = 0; i < xy.length; i += 2) ctx.fillText(ch, xy[i], xy[i + 1] + fontPx * 0.04);
   }

@@ -1,5 +1,5 @@
 import fixture from "./__fixtures__/property_track_cases.json";
-import { CORNER_FRACTION, NCAT, TRACK_CATEGORIES, roundedSegment, categoryOf, columnCounts, columnSegments, columnStats, formatPct, updateCounts } from "./composition";
+import { CORNER_FRACTION, NCAT, TRACK_CATEGORIES, chromaticColors, colorMap, letterColor, roundedSegment, splitPolar, categoryOf, columnCounts, columnSegments, columnStats, formatPct, updateCounts } from "./composition";
 import { emptyHistory, initWorking, moveBlock, moveRows, pushHistory, redo, undo } from "./alignmentEditor";
 import { DEFAULT_SETTINGS, estimateFigure } from "./settings";
 import { estimateWrapped } from "./wrap";
@@ -37,12 +37,36 @@ describe("known columns (shared with the backend tests)", () => {
     segs.slice(1).forEach((s, i) => expect(s.f0).toBe(segs[i].f1));
     if (c.segments) expect(segs.map((s) => [+s.f0.toFixed(10), +s.f1.toFixed(10), s.color])).toEqual(c.segments);
   });
-  test("one polar residue among ten: 10% in the tooltip, 5% red + 5% blue in the bar", () => {
+  test("one polar residue among ten: 10% in the tooltip, one diagonal segment at the top of the bar", () => {
     const counts = columnCounts("NAAAAAAAAA".split(""), 1);
     expect(columnStats(counts, 0, 10)[4]).toMatchObject({ key: "polar", count: 1, pct: "10%" });
-    const [, red, blue] = columnSegments(counts, 0, 10);
-    expect(red.f1 - red.f0).toBeCloseTo(0.05, 12);
-    expect(blue.f1 - blue.f0).toBeCloseTo(0.05, 12);
+    const segs = columnSegments(counts, 0, 10);
+    expect(segs.map((s) => s.color)).toEqual(["polar", "#FFFFFF"]);
+    expect(segs[0].f1).toBeCloseTo(0.1, 12);
+  });
+  test.each(fixture.ordering_cases.map((c) => [c.name, c]))("ascending order: %s", (_, c) => {
+    const seqs = c.column.split("");
+    const counts = columnCounts(seqs, 1);
+    const keyOf = (sg) => TRACK_CATEGORIES.find((cat) => (cat.fills.length === 2 ? "polar" : cat.fills[0]) === sg.color && !!cat.hatch === sg.hatch).key;
+    expect(columnSegments(counts, 0, seqs.length).map(keyOf)).toEqual(c.expected_keys);
+  });
+  test("diagonal polar split: equal areas, red upper-left", () => {
+    const area = (p) => Math.abs(p.reduce((a, [x0, y0], i) => { const [x1, y1] = p[(i + 1) % p.length]; return a + x0 * y1 - x1 * y0; }, 0)) / 2;
+    for (const [f0, f1] of [[0, 0.05], [0.2, 0.3], [0.25, 0.75], [0, 1]]) {
+      const band = [[0, f0], [1, f0], [1, f1], [0, f1]];
+      const red = splitPolar(band, 0, 1, f0, f1);
+      expect(area(red)).toBeCloseTo(area(band) / 2, 12);
+      expect(red).toContainEqual([0, f0]);
+    }
+  });
+  test("colour settings: Original 100/100 is the identity; transforms match the backend", () => {
+    expect(chromaticColors()).toEqual({ red: "#FF0000", blue: "#0000FF", yellow: "#FFFF00" });
+    expect(Object.entries(colorMap({ palette: "original" })).every(([k, v]) => k === v)).toBe(true);
+    expect(chromaticColors("pastel", 50, 120)).toEqual({ red: "#FFC9C9", blue: "#C9DDFF", yellow: "#FFFFC9" });
+    expect(chromaticColors("high_contrast", 100, 130).blue).toBe("#0018DE");
+    expect(letterColor("K", "#FFFFFF", colorMap({ palette: "pastel" }))).toBe("#000000");
+    expect(letterColor("G", "#FFFFFF", colorMap({ palette: "pastel" }))).toBe("#FFFFFF");
+    expect(letterColor("K", "#FFFFFF", colorMap({ palette: "original" }))).toBe("#FFFFFF");
   });
   test("percent formatting", () => {
     expect([formatPct(1, 3), formatPct(2, 3), formatPct(1, 8), formatPct(0, 0)]).toEqual(["33.3%", "66.7%", "12.5%", "0%"]);
@@ -101,7 +125,7 @@ describe("layout and coordinates", () => {
     const on = viewerLayout(al, S, 1);
     expect(off.trackH).toBe(0);
     expect(on.contentH - off.contentH).toBe(on.trackGap + on.trackH);
-    expect(estimateFigure(3, 10, S).height - estimateFigure(3, 10, { ...S, show_property_track: false }).height).toBeCloseTo(1.25 * S.cell_inches, 9);
+    expect(estimateFigure(3, 10, { ...S, include_barcode_legend: false }).height - estimateFigure(3, 10, { ...S, show_property_track: false }).height).toBeCloseTo(1.25 * S.cell_inches, 9);
     expect(estimateWrapped(3, 10, { ...S, block_columns: 5 }).height).toBeGreaterThan(estimateWrapped(3, 10, { ...S, block_columns: 5, show_property_track: false }).height);
   });
   test("continuous: track bars map to their columns at any scroll and zoom", () => {
@@ -152,7 +176,7 @@ describe("track outline and rounded corners", () => {
     expect(s.width).toBeCloseTo(0.5, 9);
     expect(s.shapes).toHaveLength(1);
     const ys = s.shapes[0].map((p) => p[1]);
-    expect([Math.min(...ys), Math.max(...ys)]).toEqual([100, 120]); // the 50% white band only
+    expect([Math.min(...ys), Math.max(...ys)]).toEqual([120, 140]); // the 50% white band, at the bottom (most abundant)
     expect(ctx.log.strokeRects).toHaveLength(0);
   });
   test("geometry matches the backend fixture vertex by vertex", () => {

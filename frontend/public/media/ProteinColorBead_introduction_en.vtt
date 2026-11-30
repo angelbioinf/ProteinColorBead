@@ -1,0 +1,73 @@
+WEBVTT
+
+00:00:00.300 --> 00:00:04.450
+ProteinColorBead is an interactive web application for the physicochemical
+
+00:00:04.500 --> 00:00:07.600
+visualization of protein multiple sequence alignments.
+
+00:00:08.100 --> 00:00:12.633
+The graphical encoding integrates the physicochemical and structural properties of
+
+00:00:12.683 --> 00:00:16.539
+the twenty standard amino acids into a unified visual representation.
+
+00:00:17.089 --> 00:00:22.078
+Colour, shape and size convey complementary information about chemical composition,
+
+00:00:22.128 --> 00:00:26.833
+physicochemical properties, structural features and amino acid volume classes.
+
+00:00:27.457 --> 00:00:30.640
+Each symbol retains its corresponding one-letter code.
+
+00:00:31.400 --> 00:00:36.164
+Here, a multiple sequence alignment of calcium-binding EF-hand motifs is visualized.
+
+00:00:37.143 --> 00:00:41.076
+Hovering over any residue reveals its position within the sequence and the alignment.
+
+00:00:42.244 --> 00:00:46.077
+Individual colour categories can be selectively hidden or displayed,
+
+00:00:46.127 --> 00:00:50.380
+highlighting the distribution of amino acid properties across the alignment.
+
+00:00:52.100 --> 00:00:56.427
+The Physicochemical Property Barcode provides a compact visual summary of the
+
+00:00:56.477 --> 00:00:58.695
+composition of each alignment column,
+
+00:00:58.745 --> 00:00:59.802
+including gaps.
+
+00:01:00.674 --> 00:01:05.959
+Each stacked bar represents the relative frequencies of the graphical symbol categories per column,
+
+00:01:06.009 --> 00:01:09.821
+while interactive tooltips display their exact counts and percentages.
+
+00:01:10.478 --> 00:01:14.590
+The barcode reflects composition rather than evolutionary conservation.
+
+00:01:16.900 --> 00:01:21.564
+In Edit mode, residues, blocks and sequences can be moved, reordered or deleted,
+
+00:01:21.614 --> 00:01:24.250
+and every change can be undone or restored.
+
+00:01:29.600 --> 00:01:34.071
+Palettes, layouts and typography are customizable, and figures export as PNG,
+
+00:01:34.121 --> 00:01:37.340
+SVG or PDF, with the edited alignment in FASTA format.
+
+00:01:40.300 --> 00:01:45.010
+ProteinColorBead is freely accessible online and was developed at the Laboratory of
+
+00:01:45.060 --> 00:01:46.561
+Computational Medicine,
+
+00:01:46.611 --> 00:01:48.700
+Universitat Autònoma de Barcelona.

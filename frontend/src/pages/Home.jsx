@@ -6,6 +6,7 @@ import { useApp } from "@/context/AppContext";
 import { fetchSample } from "@/lib/api";
 import { StaticAlignment } from "@/components/msa/StaticAlignment";
 import { LegendStrip } from "@/components/msa/LegendGrid";
+import { WatchIntroVideoButton } from "@/components/intro/IntroVideo";
 
 const STEPS = [
   ["01", "Upload", "Provide a pre-aligned protein MSA in FASTA, PIR or MSA format. The alignment is validated and displayed without realignment."],
@@ -35,13 +36,16 @@ export default function Home() {
             <p className="mt-5 max-w-xl text-base leading-relaxed text-slate-600" data-testid="home-description">
               A scientific visualization tool that represents amino acids using colors, geometric shapes, and sizes to highlight physicochemical properties, conservation, and variation across protein sequences and alignments.
             </p>
-            <div className="mt-9 flex flex-wrap gap-3">
-              <Button asChild size="lg" className="bg-blue-600 hover:bg-blue-700" data-testid="upload-alignment-button">
-                <Link to="/visualizer"><Upload className="mr-2 h-4 w-4" /> Upload Alignment</Link>
-              </Button>
-              <Button asChild size="lg" variant="outline" data-testid="view-methodology-button">
-                <Link to="/methodology">Methodology & Legend <ArrowRight className="ml-2 h-4 w-4" /></Link>
-              </Button>
+            <div className="mt-9 inline-flex max-w-full flex-col gap-3" data-testid="home-actions">
+              <div className="flex flex-wrap gap-3">
+                <Button asChild size="lg" className="bg-blue-600 hover:bg-blue-700" data-testid="upload-alignment-button">
+                  <Link to="/visualizer"><Upload className="mr-2 h-4 w-4" /> Upload Alignment</Link>
+                </Button>
+                <Button asChild size="lg" variant="outline" data-testid="view-methodology-button">
+                  <Link to="/methodology">Methodology & Legend <ArrowRight className="ml-2 h-4 w-4" /></Link>
+                </Button>
+              </div>
+              <WatchIntroVideoButton />
             </div>
             <p className="mt-6 font-mono text-xs text-slate-500">No registration · files processed temporarily · Biopython + Matplotlib</p>
           </div>

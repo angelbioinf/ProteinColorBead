@@ -1,4 +1,7 @@
+import { useEffect } from "react";
+import { useLocation } from "react-router-dom";
 import { PageShell, Block } from "@/components/layout/PageShell";
+import { VideoOverview } from "@/components/intro/IntroVideo";
 import { API } from "@/lib/api";
 
 const FASTA_EX = `>seq1 Homo sapiens
@@ -29,9 +32,14 @@ const Code = ({ children }) => <pre className="overflow-x-auto rounded-md border
 const Row = ({ k, v }) => <tr className="border-b border-slate-100"><td className="w-56 py-2 pr-4 align-top font-mono text-xs text-slate-900">{k}</td><td className="py-2 text-slate-700">{v}</td></tr>;
 
 export default function Documentation() {
+  const { hash } = useLocation();
+  useEffect(() => {
+    if (hash) document.getElementById(decodeURIComponent(hash.slice(1)))?.scrollIntoView();
+  }, [hash]);
   return (
     <PageShell testId="documentation-page" eyebrow="Documentation" title="Using the visualizer"
       intro="Supported formats, alignment requirements, viewer and edit controls, export options and common errors.">
+      <VideoOverview />
       <Block title="1. Supported input formats" id="formats">
         <table className="w-full text-sm"><tbody>
           <Row k=".fasta  .fa  .faa" v="Aligned FASTA. Headers start with '>'; the first word is the sequence identifier." />

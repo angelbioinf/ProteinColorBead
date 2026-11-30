@@ -1,5 +1,5 @@
 // Canvas drawing of the Property Barcode; segment fractions come from lib/composition (same rules as the export).
-import { OTHER_FILL, OUTLINE_COLOR, TRACK_GAP, TRACK_H, TRACK_LABEL, TRACK_CATEGORIES, WHITE_OUTLINE_COLOR, WHITE_OUTLINE_PT, BAR_GAP_FRACTION, CORNER_FRACTION, SEAM_OVERLAP, columnSegments, roundedSegment, splitPolar } from "@/lib/composition";
+import { OTHER_FILL, OUTLINE_COLOR, TRACK_GAP, TRACK_H, TRACK_LABEL, TRACK_CATEGORIES, WHITE_OUTLINE_COLOR, WHITE_OUTLINE_PT, BAR_BORDER_COLOR, BAR_BORDER_PT, BAR_GAP_FRACTION, CORNER_FRACTION, SEAM_OVERLAP, columnSegments, inset, polarChargeBoundaries, roundedSegment, splitPolar } from "@/lib/composition";
 
 const WHITE = TRACK_CATEGORIES[0].fills[0];
 
@@ -32,7 +32,7 @@ export const trackDims = (s, u) =>
   s.show_property_track ? { trackGap: Math.max(6, (TRACK_GAP + 0.25) * u), trackH: Math.max(10, TRACK_H * u) } : { trackGap: 0, trackH: 0 };
 
 // Bars for local columns first..last (global column = offset + local) with their top edge at y.
-// No frame or baseline: only white hydrophobic segments get a thin light-grey outline (0.25 pt at reference scale).
+// No frame or baseline: each whole bar gets a thin black outer contour (0.35 pt); white segments also keep a light-grey outline (0.25 pt).
 // Each bar's outer corners are softly rounded; joins between segments stay straight.
 export function drawTrack(ctx, { counts, n, first, last, offset = 0, X, y, cellW, trackH, u, hoverC = null, cmap = null }) {
   const outlined = [];
@@ -70,6 +70,27 @@ export function drawTrack(ctx, { counts, n, first, last, offset = 0, X, y, cellW
     outlined.forEach(trace);
     ctx.stroke();
   }
+  // Black outer contour of each whole bar, scaled with zoom and inset by half its width so bar size and gaps are unchanged.
+  const lw = (BAR_BORDER_PT / 36) * u;
+  ctx.strokeStyle = BAR_BORDER_COLOR;
+  ctx.lineWidth = lw;
+  ctx.lineCap = "butt";
+  ctx.beginPath(); // polar / ionizable shared boundaries: full internal width, ends on the rounded contour
+  for (let cb = first; cb <= last; cb++) {
+    for (const f of polarChargeBoundaries(counts, offset + cb, n)) {
+      const d = f * trackH, ins = inset(d, trackH, r), bx = X(cb) - bw / 2;
+      ctx.moveTo(bx + ins, y + d);
+      ctx.lineTo(bx + bw - ins, y + d);
+    }
+  }
+  ctx.stroke();
+  ctx.lineJoin = "round";
+  ctx.beginPath();
+  for (let cb = first; cb <= last; cb++) {
+    const x0 = X(cb) - bw / 2 + lw / 2;
+    trace(roundedSegment(x0, x0 + bw - lw, 0, 1, trackH - lw, r - lw / 2).map(([x, d]) => [x, d + lw / 2]));
+  }
+  ctx.stroke();
   if (hoverC !== null && hoverC >= offset + first && hoverC <= offset + last) {
     ctx.strokeStyle = "#1D4ED8";
     ctx.lineWidth = 2;

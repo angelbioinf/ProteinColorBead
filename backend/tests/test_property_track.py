@@ -272,8 +272,9 @@ def test_only_white_segments_are_outlined(monkeypatch):
     seqs = ["AD", "AK", "-G", "NX"]  # col 0: 2 white + 1 gap + 1 polar; col 1: no white
     render_alignment([f"s{i}" for i in range(4)], seqs, 0, TRACK, "svg", 72)
     cols, k = seen[0]
-    fills, hatched, outline = cols
+    fills, hatched, outline, border = cols[:3] + cols[-1:]
     assert len(fills.get_edgecolor()) == 0, "filled segments have no edge"
+    assert len(border.get_paths()) == 2 and to_hex(border.get_edgecolor()[0]) == "#000000", "one black contour per bar"
     assert list(hatched.get_linewidths()) == [0]
     assert len(outline.get_paths()) == 1, "one outline: the single white segment, no bar frames or baselines"
     assert to_hex(outline.get_edgecolor()[0]) == "#d9d9d9"
@@ -348,9 +349,10 @@ def test_rendered_bar_has_soft_corners_and_flat_edges():
     fig.canvas.draw()
     img = np.asarray(fig.canvas.buffer_rgba())[:, :, :3]
     inset = round(400 * 0.03 / 2)  # 6 px: half of the 3% gap on each side
-    corner, top_mid, side_mid = img[1, inset + 1], img[1, 200], img[200, inset + 2]
+    corner, top_mid, side_mid = img[1, inset + 1], img[5, 200], img[200, inset + 6]
     assert tuple(corner) == (255, 255, 255), "corner pixel is background (rounded)"
     assert tuple(top_mid) == (0, 0, 255) and tuple(side_mid) == (0, 0, 255), "straight edges stay flat"
+    assert img[0:3, 200].max(axis=1).min() < 60 and img[200, inset - 1:inset + 3].max(axis=1).min() < 60, "black contour on the bar edge"
     assert tuple(img[200, inset - 3]) == (255, 255, 255) and tuple(img[200, 399 - inset + 3]) == (255, 255, 255), "bar inset by the gap"
 
 
@@ -373,3 +375,55 @@ def test_bars_have_uniform_3_percent_gap_and_stay_centred(monkeypatch):
         assert x1 - x0 == pytest.approx(0.97 * hs), "97% of the column pitch"
     for (_, a1), (b0, _) in zip(spans, spans[1:]):
         assert b0 - a1 == pytest.approx(0.03 * hs), "uniform 3% gap"
+
+
+def test_black_outer_contour_per_bar_inside_bar_outline():
+    from matplotlib.figure import Figure
+    from msa_core.composition import BAR_BORDER_PT, BAR_GAP_FRACTION
+    from msa_core.render import PT_PER_UNIT, TRACK_H, _draw_property_track
+    ax = Figure().add_subplot()
+    hs, k, y_top = 0.95, 2.0, 5.0
+    _draw_property_track(ax, ["AD-", "AK-", "-GX", "NNW"], hs, y_top, k)
+    black = [c for c in ax.collections if len(c.get_edgecolor()) and tuple(c.get_edgecolor()[0][:3]) == (0.0, 0.0, 0.0)]
+    assert len(black) == 2  # polar/ionizable dividers (column 2) + outer contours
+    pc = black[-1]
+    assert pc.get_linewidth()[0] == pytest.approx(BAR_BORDER_PT * k)
+    paths = pc.get_paths()
+    assert len(paths) == 3  # one contour per column bar, none per segment
+    e = BAR_BORDER_PT / (2 * PT_PER_UNIT)
+    bw = hs * (1 - BAR_GAP_FRACTION)
+    for j, p in enumerate(paths):
+        xs, ys = p.vertices[:, 0], p.vertices[:, 1]
+        assert xs.min() - e == pytest.approx(j * hs - bw / 2) and xs.max() + e == pytest.approx(j * hs + bw / 2)
+        assert ys.max() + e == pytest.approx(y_top) and ys.min() - e == pytest.approx(y_top - TRACK_H)
+
+
+@pytest.mark.parametrize("col,expected", [
+    ("NNNKKKKAAAAA", [3 / 12]),           # polar above positive
+    ("KKNNNNAAAAAA", [2 / 12]),           # positive above polar
+    ("DDDNNNNAAAAA", [3 / 12]),           # negative above polar
+    ("KKNNNDDDDAAAAA", [2 / 14, 5 / 14]),  # polar between positive and negative: both boundaries
+    ("NNGGGKKKKKKK", []),                 # polar not adjacent to an ionizable segment
+    ("DDDKKKKAAAAA", []),                 # no polar segment: no line between negative and positive
+])
+def test_polar_charge_boundaries_by_category(col, expected):
+    from msa_core.composition import column_counts, polar_charge_boundaries
+    assert polar_charge_boundaries(column_counts(list(col))[0]) == pytest.approx(expected)
+
+
+def test_dividers_drawn_within_contour_with_border_width():
+    from matplotlib.figure import Figure
+    from msa_core.composition import BAR_BORDER_PT, BAR_GAP_FRACTION
+    from msa_core.render import TRACK_H, _draw_property_track
+    ax = Figure().add_subplot()
+    hs, k, y_top = 0.95, 1.5, 3.0
+    _draw_property_track(ax, list("KKNNNDDDDAAAAA"), hs, y_top, k, cmap={"#FF0000": "#F07A7A", "#0000FF": "#7A9CF0"})
+    black = [c for c in ax.collections if len(c.get_edgecolor()) and tuple(c.get_edgecolor()[0][:3]) == (0.0, 0.0, 0.0)]
+    dividers = black[0]
+    assert dividers.get_linewidth()[0] == pytest.approx(BAR_BORDER_PT * k)
+    bw = hs * (1 - BAR_GAP_FRACTION)
+    ys = sorted(p.vertices[0, 1] for p in dividers.get_paths())
+    assert ys == pytest.approx(sorted([y_top - TRACK_H * 2 / 14, y_top - TRACK_H * 5 / 14]))
+    for p in dividers.get_paths():
+        (xa, ya), (xb, yb) = p.vertices[:2]
+        assert ya == yb and xa >= -bw / 2 - 1e-12 and xb <= bw / 2 + 1e-12 and xb - xa > 0.5 * bw

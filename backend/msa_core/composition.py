@@ -11,6 +11,8 @@ OTHER_FILL = "#D9D9D9"
 OUTLINE_COLOR = "#4D4D4D"  # hatch lines of the "other" segment
 WHITE_OUTLINE_COLOR = "#D9D9D9"  # only white (hydrophobic) segments are outlined, so they stay visible on white
 WHITE_OUTLINE_PT = 0.25
+BAR_BORDER_COLOR = "#000000"  # outer contour of each complete column bar (not of its segments)
+BAR_BORDER_PT = 0.35
 BAR_GAP_FRACTION = 0.03  # uniform gap between neighbouring bars, as a fraction of the column pitch (bars stay centred)
 CORNER_FRACTION = 0.12  # outer-corner radius of each column bar, as a fraction of min(bar width, bar height)
 ARC_STEPS = 8  # vertices per quarter circle in exported vector polygons
@@ -54,11 +56,30 @@ def column_segments(col_counts):
     Polar uncharged is one segment with colour "polar" (drawn split diagonally red/blue)."""
     n = sum(col_counts)
     out, cum = [], 0
-    for k in sorted((k for k in range(len(CATEGORIES)) if col_counts[k]), key=lambda k: (col_counts[k], k)):
+    for k in _stack_order(col_counts):
         c = col_counts[k]
         fills = CATEGORIES[k][3]
         out.append((cum / n, (cum + c) / n, "polar" if len(fills) == 2 else fills[0], k == OTHER))
         cum += c
+    return out
+
+
+def _stack_order(col_counts):
+    return sorted((k for k in range(len(CATEGORIES)) if col_counts[k]), key=lambda k: (col_counts[k], k))
+
+
+_POLAR_CHARGED = ({"polar", "negative"}, {"polar", "positive"})
+
+
+def polar_charge_boundaries(col_counts):
+    """Fractions (from the top) of the shared boundaries between the polar segment and an adjacent negatively or
+    positively ionizable segment; decided by category identity, never by rendered colour."""
+    n, cum, out = sum(col_counts), 0, []
+    order = _stack_order(col_counts)
+    for a, b in zip(order, order[1:]):
+        cum += col_counts[a]
+        if {CATEGORIES[a][0], CATEGORIES[b][0]} in _POLAR_CHARGED:
+            out.append(cum / n)
     return out
 
 

@@ -18,7 +18,7 @@ from matplotlib.path import Path  # noqa: E402
 from matplotlib.textpath import TextPath  # noqa: E402
 
 from .composition import (  # noqa: E402
-    BAR_GAP_FRACTION, CATEGORIES, CORNER_FRACTION, OTHER_FILL, color_map, letter_color, split_polar, SEAM_OVERLAP, OUTLINE_COLOR, WHITE_OUTLINE_COLOR, WHITE_OUTLINE_PT, column_counts, column_segments, rounded_segment,
+    BAR_GAP_FRACTION, CATEGORIES, CORNER_FRACTION, OTHER_FILL, color_map, letter_color, split_polar, SEAM_OVERLAP, OUTLINE_COLOR, WHITE_OUTLINE_COLOR, WHITE_OUTLINE_PT, BAR_BORDER_COLOR, BAR_BORDER_PT, column_counts, polar_charge_boundaries, _inset, column_segments, rounded_segment,
 )
 from .config import MAX_EXPORT_CELLS, MAX_EXPORT_PIXELS  # noqa: E402
 from .symbols import (  # noqa: E402
@@ -279,13 +279,19 @@ def render_alignment(ids, seqs, col_offset=0, settings=None, fmt="png", dpi=300)
 def _draw_property_track(ax, seqs, hs, y_top, k, cmap=None):
     cmap = cmap or {}
     """One stacked composition bar per column (97% of the column pitch, centred), top-to-bottom in category order (vector shapes).
-    No frame or baseline: only white hydrophobic segments get a thin light-grey outline. Each bar's outer corners are
+    No frame or baseline: each whole bar gets a thin black outer contour; white segments also keep a light-grey outline. Each bar's outer corners are
     softly rounded; joins between segments stay straight."""
-    plain, plain_c, hatched, outlines = [], [], [], []
+    plain, plain_c, hatched, outlines, borders, dividers = [], [], [], [], [], []
     bw = hs * (1 - BAR_GAP_FRACTION)
     r = CORNER_FRACTION * min(bw, TRACK_H)
+    e = BAR_BORDER_PT / (2 * PT_PER_UNIT)  # half the border stroke, in units: the stroke stays inside the bar's outline
     for j, counts in enumerate(column_counts(seqs)):
         x0, x1 = j * hs - bw / 2, j * hs + bw / 2
+        borders.append([(x, y_top - e - d) for x, d in rounded_segment(x0 + e, x1 - e, 0.0, 1.0, TRACK_H - 2 * e, r - e)])
+        for f in polar_charge_boundaries(counts):  # one line per polar / ionizable shared boundary, within the contour
+            d = f * TRACK_H
+            ins = _inset(d, TRACK_H, r)
+            dividers.append([(x0 + ins, y_top - d), (x1 - ins, y_top - d)])
         segs = column_segments(counts)
         for i, (f0, f1, color, hatch) in enumerate(segs):
             # Fill extends slightly under the next segment (drawn on top) so anti-aliasing leaves no hairline seams.
@@ -303,7 +309,9 @@ def _draw_property_track(ax, seqs, hs, y_top, k, cmap=None):
                 outlines.append([(x, y_top - d) for x, d in rounded_segment(x0, x1, f0, f1, TRACK_H, r)])
     for verts, kw in ((plain, {"facecolors": plain_c, "edgecolors": "none"}),
                       (hatched, {"facecolors": OTHER_FILL, "edgecolors": OUTLINE_COLOR, "hatch": "////", "linewidths": 0}),
-                      (outlines, {"facecolors": "none", "edgecolors": WHITE_OUTLINE_COLOR, "linewidths": WHITE_OUTLINE_PT * k})):
+                      (outlines, {"facecolors": "none", "edgecolors": WHITE_OUTLINE_COLOR, "linewidths": WHITE_OUTLINE_PT * k}),
+                      (dividers, {"facecolors": "none", "edgecolors": BAR_BORDER_COLOR, "linewidths": BAR_BORDER_PT * k, "capstyle": "butt"}),
+                      (borders, {"facecolors": "none", "edgecolors": BAR_BORDER_COLOR, "linewidths": BAR_BORDER_PT * k, "joinstyle": "round"})):
         if verts:
             pc = PolyCollection(verts, **kw)
             pc.set_clip_on(False)

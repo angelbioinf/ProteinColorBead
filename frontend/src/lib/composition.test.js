@@ -166,12 +166,25 @@ describe("track outline and rounded corners", () => {
       strokeRect: (...a) => log.strokeRects.push(a),
     };
   };
-  test("only white hydrophobic segments are outlined; no frame or baseline", () => {
+  test("only white hydrophobic segments get the grey outline; each whole bar gets one black contour; no frame", () => {
     const counts = columnCounts(["AD", "AK", "-G", "NN"], 2); // col 0: 2 white of 4; col 1: no white
     const ctx = mockCtx();
     drawTrack(ctx, { counts, n: 4, first: 0, last: 1, X: (c) => 10 + c * 20, y: 100, cellW: 20, trackH: 40, u: 72 });
-    expect(ctx.log.strokes).toHaveLength(1);
-    const [s] = ctx.log.strokes;
+    expect(ctx.log.strokes).toHaveLength(3);
+    const [s, dividers, border] = ctx.log.strokes;
+    expect(dividers.shapes).toEqual([[[20.3, 120], [39.7, 120]]]); // col 1 stacks D, K, N, G: one positive / polar boundary
+    expect(border.color).toBe("#000000");
+    expect(border.width).toBeCloseTo((0.35 / 36) * 72, 9); // 0.35 pt at reference scale, scales with zoom
+    expect(border.shapes).toHaveLength(2); // one contour per column bar, none per segment
+    border.shapes.forEach((pts, c) => {
+      const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
+      const bw = 20 * 0.97, half = border.width / 2;
+      // stroke centre is inset by half its width: the outer edge of the stroke lies exactly on the bar outline
+      expect(Math.min(...xs) - half).toBeCloseTo(10 + c * 20 - bw / 2, 9);
+      expect(Math.max(...xs) + half).toBeCloseTo(10 + c * 20 + bw / 2, 9);
+      expect(Math.min(...ys) - half).toBeCloseTo(100, 9);
+      expect(Math.max(...ys) + half).toBeCloseTo(140, 9);
+    });
     expect(s.color).toBe("#D9D9D9");
     expect(s.width).toBeCloseTo(0.5, 9);
     expect(s.shapes).toHaveLength(1);
@@ -220,5 +233,47 @@ describe("track outline and rounded corners", () => {
     expect((spans[0][0] + spans[0][1]) / 2).toBeCloseTo(18, 9);
     expect(spans[1][0] - spans[0][1]).toBeCloseTo(1.08, 9);
     expect(spans[spans.length - 1]).toEqual(spans[1]); // hover outline = rounded bar of column 1
+  });
+});
+
+describe("polar / ionizable dividing lines", () => {
+  const { polarChargeBoundaries } = require("./composition");
+  const { drawTrack } = require("../components/msa/propertyTrack");
+  const mockCtx = () => {
+    const log = { strokes: [] };
+    let path = [], shapes = [];
+    return {
+      log, beginPath: () => { path = []; shapes = []; }, moveTo: (x, y) => { path = [[x, y]]; shapes.push(path); },
+      lineTo: (x, y) => path.push([x, y]), closePath: () => {}, fill: () => {}, strokeRect: () => {},
+      stroke() { log.strokes.push({ color: this.strokeStyle, width: this.lineWidth, shapes }); },
+    };
+  };
+  const one = (col) => [columnCounts(col.split(""), 1), col.length];
+  test.each([
+    ["NNNKKKKAAAAA", [3 / 12]], ["KKNNNNAAAAAA", [2 / 12]], ["DDDNNNNAAAAA", [3 / 12]],
+    ["KKNNNDDDDAAAAA", [2 / 14, 5 / 14]], ["NNGGGKKKKKKK", []], ["DDDKKKKAAAAA", []],
+  ])("%s (same cases as the backend tests)", (col, expected) => {
+    const [counts, n] = one(col);
+    const got = polarChargeBoundaries(counts, 0, n);
+    expect(got).toHaveLength(expected.length);
+    got.forEach((f, i) => expect(f).toBeCloseTo(expected[i], 12));
+  });
+  test("drawn once per boundary, border width, full internal width, independent of palette", () => {
+    const [counts, n] = one("KKNNNDDDDAAAAA");
+    for (const cmap of [null, { "#FF0000": "#F07A7A", "#0000FF": "#7A9CF0" }]) {
+      const ctx = mockCtx();
+      drawTrack(ctx, { counts, n, first: 0, last: 0, X: () => 50, y: 100, cellW: 20, trackH: 40, u: 72, cmap });
+      const div = ctx.log.strokes[1];
+      expect(div.color).toBe("#000000");
+      expect(div.width).toBeCloseTo((0.35 / 36) * 72, 9);
+      expect(div.shapes).toHaveLength(2);
+      const bw = 20 * 0.97;
+      div.shapes.forEach((pts, i) => {
+        expect(pts[0][1]).toBeCloseTo(100 + 40 * [2 / 14, 5 / 14][i], 9);
+        expect(pts[1][1]).toBeCloseTo(pts[0][1], 9);
+        expect(pts[0][0]).toBeGreaterThanOrEqual(50 - bw / 2 - 1e-9);
+        expect(pts[1][0]).toBeLessThanOrEqual(50 + bw / 2 + 1e-9);
+      });
+    }
   });
 });

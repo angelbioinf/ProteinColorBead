@@ -4,6 +4,8 @@ export const OTHER_FILL = "#D9D9D9";
 export const OUTLINE_COLOR = "#4D4D4D"; // hatch lines of the "other" segment
 export const WHITE_OUTLINE_COLOR = "#D9D9D9"; // only white (hydrophobic) segments are outlined
 export const WHITE_OUTLINE_PT = 0.25;
+export const BAR_BORDER_COLOR = "#000000"; // outer contour of each complete column bar (not of its segments)
+export const BAR_BORDER_PT = 0.35;
 export const TRACK_GAP = 0.25; // units, as in the exported figure
 export const TRACK_H = 1.0;
 export const TRACK_LABEL = "Property Barcode";
@@ -62,10 +64,27 @@ export function updateCounts(base, baseAl, al) {
 
 // Stacked segments of column c as exact fractions [f0, f1) of the bar. Ascending abundance from the top (least abundant
 // first, most abundant at the bottom); ties keep the category order. Polar uncharged is one segment (color "polar").
-export function columnSegments(counts, c, n) {
+function stackOrder(counts, c) {
   const ks = [];
   for (let k = 0; k < NCAT; k++) if (counts[c * NCAT + k]) ks.push(k);
-  ks.sort((p, q) => counts[c * NCAT + p] - counts[c * NCAT + q] || p - q);
+  return ks.sort((p, q) => counts[c * NCAT + p] - counts[c * NCAT + q] || p - q);
+}
+
+// Fractions of the shared boundaries between the polar segment and an adjacent negatively or positively ionizable
+// segment; decided by category identity, never by rendered colour. Mirrors backend polar_charge_boundaries().
+export function polarChargeBoundaries(counts, c, n) {
+  const ks = stackOrder(counts, c), out = [];
+  let cum = 0;
+  for (let i = 0; i + 1 < ks.length; i++) {
+    cum += counts[c * NCAT + ks[i]];
+    const pair = [TRACK_CATEGORIES[ks[i]].key, TRACK_CATEGORIES[ks[i + 1]].key];
+    if (pair.includes("polar") && (pair.includes("negative") || pair.includes("positive"))) out.push(cum / n);
+  }
+  return out;
+}
+
+export function columnSegments(counts, c, n) {
+  const ks = stackOrder(counts, c);
   const out = [];
   let cum = 0;
   for (const k of ks) {
@@ -87,7 +106,7 @@ export const CORNER_FRACTION = 0.12; // outer-corner radius of each column bar, 
 const ARC_STEPS = 8;
 export const SEAM_OVERLAP = 0.004; // fill overlap hidden under the next segment; visible boundaries are unchanged
 
-function inset(d, h, r) {
+export function inset(d, h, r) {
   const e = d < r ? r - d : d > h - r ? d - (h - r) : 0;
   return e > 0 ? r - Math.sqrt(Math.max(0, r * r - e * e)) : 0;
 }

@@ -2,62 +2,62 @@
  "labels": [
   "Hydrophobic",
   "Negatively ionizable",
-  "Positively ionizable",
-  "Polar uncharged",
   "Sulfur-containing",
-  "Glycine / Proline",
   "Gaps",
+  "Polar uncharged",
+  "Positively ionizable",
+  "Glycine / Proline",
   "Other / Non-standard (X, B, Z, U, O)"
  ],
  "widths_at_1pt": {
   "DejaVu Sans": [
    6.324,
    10.144,
-   9.5114,
-   8.1428,
    8.501,
-   8.0865,
    2.544,
+   8.1428,
+   9.5114,
+   8.0865,
    17.8204
   ],
   "Liberation Sans": [
    5.613,
    8.892,
-   8.447,
-   7.337,
    7.503,
-   7.28,
    2.39,
+   7.337,
+   8.447,
+   7.28,
    16.006
   ],
   "DejaVu Serif": [
    6.563,
    10.346,
-   9.7105,
-   8.3845,
    8.851,
-   8.402,
    2.548,
+   8.3845,
+   9.7105,
+   8.402,
    18.2146
   ],
   "Liberation Serif": [
    5.277,
    8.304,
-   7.917,
-   6.5079,
    7.035,
-   6.833,
    2.055,
+   6.5079,
+   7.917,
+   6.833,
    14.858
   ],
   "DejaVu Sans Mono": [
    6.622,
    12.04,
-   12.04,
-   9.03,
-   10.234,
    10.234,
    2.408,
+   9.03,
+   12.04,
+   10.234,
    21.672
   ]
  }

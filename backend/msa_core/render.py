@@ -318,30 +318,33 @@ def _draw_property_track(ax, seqs, hs, y_top, k, cmap=None):
             ax.add_collection(pc, autolim=False)
 
 
-BARCODE_LEGEND = [("hydrophobic", "Hydrophobic"), ("negative", "Negatively ionizable"), ("positive", "Positively ionizable"),
-                  ("polar", "Polar uncharged"), ("sulfur", "Sulfur-containing"), ("special", "Glycine / Proline"),
-                  ("gap", "Gaps"), ("other", "Other / Non-standard (X, B, Z, U, O)")]
+BARCODE_LEGEND = [("hydrophobic", "Hydrophobic"), ("negative", "Negatively ionizable"), ("sulfur", "Sulfur-containing"), ("gap", "Gaps"),
+                  ("polar", "Polar uncharged"), ("positive", "Positively ionizable"), ("special", "Glycine / Proline"),
+                  ("other", "Other / Non-standard (X, B, Z, U, O)")]  # row-major: two rows of four
+BARCODE_LEGEND_COLS = 4
+HYDROPHOBIC_LEGEND_OUTLINE = "#000000"  # legend swatch only; barcode white segments keep their light-grey outline
 
 
 def barcode_legend_layout(width_units, label_size):
-    """(per_row, rows, column width, row height, total height) of the Property Barcode legend, in figure units."""
+    """(columns, rows, column x-offsets, row height, total height) of the Property Barcode legend, in figure units."""
     char = 0.55 * label_size / PT_PER_UNIT
-    col_w = 1.0 + max(len(t) for _, t in BARCODE_LEGEND) * char + 0.8
-    per_row = max(2, min(len(BARCODE_LEGEND), int(width_units // col_w)))  # at least two entries per row
-    rows = math.ceil(len(BARCODE_LEGEND) / per_row)
+    cols = BARCODE_LEGEND_COLS
+    widths = [0.85 + max(len(t) for _, t in BARCODE_LEGEND[c::cols]) * char + 0.8 for c in range(cols)]
+    col_x = [sum(widths[:c]) for c in range(cols)]
+    rows = math.ceil(len(BARCODE_LEGEND) / cols)
     row_h = max(0.9, 1.8 * label_size / PT_PER_UNIT)
-    return per_row, rows, col_w, row_h, 0.6 + rows * row_h
+    return cols, rows, col_x, row_h, 0.6 + rows * row_h
 
 
 def _draw_barcode_legend(ax, x_left, y_top, width_units, s, k, cmap):
     """Swatches drawn with the barcode's own fills, diagonal split, outline and hatch, followed by their labels."""
-    per_row, _, col_w, row_h, _ = barcode_legend_layout(width_units, s["label_size"])
+    cols, _, col_x, row_h, _ = barcode_legend_layout(width_units, s["label_size"])
     fills = {key: f for key, _, _, f in CATEGORIES}
     sw = 0.6
     plain, plain_c, hatched, outlines = [], [], [], []
     for i, (key, label) in enumerate(BARCODE_LEGEND):
-        x = x_left + (i % per_row) * col_w
-        yc = y_top - 0.6 - (i // per_row + 0.5) * row_h
+        x = x_left + col_x[i % cols]
+        yc = y_top - 0.6 - (i // cols + 0.5) * row_h
         box = [(x, yc + sw / 2), (x + sw, yc + sw / 2), (x + sw, yc - sw / 2), (x, yc - sw / 2)]
         if key == "polar":
             plain += [box, [(x, yc + sw / 2), (x + sw, yc + sw / 2), (x, yc - sw / 2)]]
@@ -356,7 +359,7 @@ def _draw_barcode_legend(ax, x_left, y_top, width_units, s, k, cmap):
         ax.text(x + sw + 0.25, yc, label, ha="left", va="center", fontsize=s["label_size"] * k, family=s["font_family"])
     for verts, kw in ((plain, {"facecolors": plain_c, "edgecolors": "none"}),
                       (hatched, {"facecolors": OTHER_FILL, "edgecolors": OUTLINE_COLOR, "hatch": "////", "linewidths": 0}),
-                      (outlines, {"facecolors": "none", "edgecolors": WHITE_OUTLINE_COLOR, "linewidths": WHITE_OUTLINE_PT * k})):
+                      (outlines, {"facecolors": "none", "edgecolors": HYDROPHOBIC_LEGEND_OUTLINE, "linewidths": WHITE_OUTLINE_PT * k})):
         if verts:
             pc = PolyCollection(verts, **kw)
             pc.set_clip_on(False)

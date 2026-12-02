@@ -44,18 +44,20 @@ export const fontCss = (family) => FONT_CSS[family] || FONT_CSS["DejaVu Sans"];
 const BARCODE_LEGEND_LABELS = LEGEND_METRICS.labels;
 const PT_PER_UNIT = 36;
 const LEGEND_TEXT_X = 0.85; // swatch (0.6) + gap (0.25), figure units
+const LEGEND_COLS = 4; // two rows of four, row-major
 
 // Height and drawn width (figure units) of the Property Barcode legend; zero when it is not exported.
 export function barcodeLegendSize(widthUnits, s) {
   if (!(s.show_property_track && s.include_barcode_legend)) return { height: 0, width: 0 };
   const char = (0.55 * s.label_size) / PT_PER_UNIT;
-  const colW = 1.0 + Math.max(...BARCODE_LEGEND_LABELS.map((t) => t.length)) * char + 0.8;
   const n = BARCODE_LEGEND_LABELS.length;
-  const perRow = Math.max(2, Math.min(n, Math.floor(widthUnits / colW)));
+  const colW = [...Array(LEGEND_COLS).keys()].map((c) =>
+    LEGEND_TEXT_X + Math.max(...BARCODE_LEGEND_LABELS.filter((_, i) => i % LEGEND_COLS === c).map((t) => t.length)) * char + 0.8);
+  const colX = colW.map((_, c) => colW.slice(0, c).reduce((a, w) => a + w, 0));
   const rowH = Math.max(0.9, (1.8 * s.label_size) / PT_PER_UNIT);
   const widths = LEGEND_METRICS.widths_at_1pt[s.font_family] || LEGEND_METRICS.widths_at_1pt["DejaVu Sans"];
-  const width = Math.max(...widths.map((w, i) => (i % perRow) * colW + LEGEND_TEXT_X + (s.label_size * w) / PT_PER_UNIT));
-  return { height: 0.6 + Math.ceil(n / perRow) * rowH, width };
+  const width = Math.max(...widths.map((w, i) => colX[i % LEGEND_COLS] + LEGEND_TEXT_X + (s.label_size * w) / PT_PER_UNIT));
+  return { height: 0.6 + Math.ceil(n / LEGEND_COLS) * rowH, width };
 }
 
 // Mirrors backend render.py layout to estimate the plot-area size in inches.

@@ -85,7 +85,7 @@ describe("export size estimate includes the Property Barcode legend", () => {
   const { estimateFigure } = require("./settings");
   const base = { ...DEFAULT_SETTINGS, show_property_track: true };
   test.each([
-    ["continuous", true, 7.625], ["continuous", false, 6.875],
+    ["continuous", true, 8.075], ["continuous", false, 6.875],
     ["wrapped", true, 23.6604], ["wrapped", false, 22.4604],
   ])("%s layout, legend %s", (layout, leg, h) => {
     const s = { ...base, layout, include_barcode_legend: leg };
@@ -96,19 +96,26 @@ describe("export size estimate includes the Property Barcode legend", () => {
   test("fixed figure height scales the legend with the figure", () => {
     const est = estimateFigure(12, 121, { ...base, include_barcode_legend: true, fig_height: 8 });
     expect(est.height).toBeCloseTo(8, 3);
-    expect(est.width).toBeCloseTo(60.5902, 3);
+    expect(est.width).toBeCloseTo(57.2136, 3);
   });
   test("a legend wider than a narrow alignment widens the estimate", () => {
     const est = estimateFigure(12, 6, { ...base, include_barcode_legend: true, label_size: 14 });
-    expect(est.height).toBeCloseTo(8.975, 3);
-    expect(est.width).toBeCloseTo(8.6401, 3); // vector-export legend extent from the backend
+    expect(est.height).toBeCloseTo(8.075, 3);
+    expect(est.width).toBeCloseTo(11.9262, 3); // vector-export legend extent from the backend
   });
   test.each([
-    ["DejaVu Sans", 10, 6, 0.5, 6.549], ["Liberation Sans", 14, 6, 0.5, 8.2863], ["DejaVu Serif", 8, 3, 0.3, 3.3305],
-    ["Liberation Serif", 10, 6, 0.5, 6.1384], ["DejaVu Sans Mono", 14, 6, 0.5, 9.3859],
+    ["DejaVu Sans", 10, 6, 0.5, 9.3462], ["Liberation Sans", 14, 6, 0.5, 11.5724], ["DejaVu Serif", 8, 3, 0.3, 4.8622],
+    ["Liberation Serif", 10, 6, 0.5, 8.9356], ["DejaVu Sans Mono", 14, 6, 0.5, 12.672],
   ])("legend width uses %s label metrics (size %d)", (font_family, label_size, cols, cell_inches, pdfWidth) => {
     const est = estimateFigure(4, cols, { ...base, include_barcode_legend: true, font_family, label_size, cell_inches });
     expect(Math.abs(est.width - pdfWidth)).toBeLessThan(0.005);
+  });
+  test("legend is two rows of four entries whatever the alignment width", () => {
+    const { barcodeLegendSize } = require("./settings");
+    const s = { ...base, include_barcode_legend: true };
+    const rowH = Math.max(0.9, (1.8 * s.label_size) / 36);
+    [5, 60, 400].forEach((wu) => expect(barcodeLegendSize(wu, s).height).toBeCloseTo(0.6 + 2 * rowH, 6));
+    expect(barcodeLegendSize(5, s).width).toBeCloseTo(barcodeLegendSize(400, s).width, 6);
   });
   test("no legend height without the barcode", () => {
     const s = { ...base, show_property_track: false, include_barcode_legend: true };

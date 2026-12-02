@@ -339,6 +339,7 @@ def test_rendered_bar_has_soft_corners_and_flat_edges():
     import numpy as np
     from matplotlib.backends.backend_agg import FigureCanvasAgg
     from matplotlib.figure import Figure
+    from msa_core.composition import color_map
     fig = Figure(figsize=(1, 1), dpi=400)
     FigureCanvasAgg(fig)
     ax = fig.add_axes([0, 0, 1, 1])
@@ -379,6 +380,7 @@ def test_bars_have_uniform_3_percent_gap_and_stay_centred(monkeypatch):
 
 def test_black_outer_contour_per_bar_inside_bar_outline():
     from matplotlib.figure import Figure
+    from msa_core.composition import color_map
     from msa_core.composition import BAR_BORDER_PT, BAR_GAP_FRACTION
     from msa_core.render import PT_PER_UNIT, TRACK_H, _draw_property_track
     ax = Figure().add_subplot()
@@ -413,6 +415,7 @@ def test_polar_charge_boundaries_by_category(col, expected):
 
 def test_dividers_drawn_within_contour_with_border_width():
     from matplotlib.figure import Figure
+    from msa_core.composition import color_map
     from msa_core.composition import BAR_BORDER_PT, BAR_GAP_FRACTION
     from msa_core.render import TRACK_H, _draw_property_track
     ax = Figure().add_subplot()
@@ -427,3 +430,35 @@ def test_dividers_drawn_within_contour_with_border_width():
     for p in dividers.get_paths():
         (xa, ya), (xb, yb) = p.vertices[:2]
         assert ya == yb and xa >= -bw / 2 - 1e-12 and xb <= bw / 2 + 1e-12 and xb - xa > 0.5 * bw
+
+
+def test_barcode_legend_two_rows_of_four_and_black_hydrophobic_outline():
+    from matplotlib.figure import Figure
+    from msa_core.composition import color_map
+    order = ["Hydrophobic", "Negatively ionizable", "Sulfur-containing", "Gaps",
+             "Polar uncharged", "Positively ionizable", "Glycine / Proline", "Other / Non-standard (X, B, Z, U, O)"]
+    assert [lab for _, lab in render.BARCODE_LEGEND] == order
+    for width in (3.0, 40.0, 400.0):  # layout no longer depends on the alignment width
+        assert render.barcode_legend_layout(width, 10)[:2] == (4, 2)
+    ax = Figure().add_subplot()
+    render._draw_barcode_legend(ax, 0.0, 0.0, 10.0, {"label_size": 10, "font_family": "DejaVu Sans"}, 1.0, color_map({}))
+    pos = {t.get_text(): t.get_position() for t in ax.texts}
+    xs = sorted({round(x, 6) for x, _ in pos.values()})
+    ys = sorted({round(y, 6) for _, y in pos.values()}, reverse=True)
+    assert len(xs) == 4 and len(ys) == 2, "aligned columns and rows"
+    grid = [[lab for lab in order if (round(pos[lab][0], 6), round(pos[lab][1], 6)) == (x, y)] for y in ys for x in xs]
+    assert [g[0] for g in grid] == order, "row-major order as specified"
+    col_x, row_h = render.barcode_legend_layout(10.0, 10)[2:4]
+    char = 0.55 * 10 / 36
+    for c in range(3):  # each column leaves room for the longest label of the previous column
+        assert col_x[c + 1] - col_x[c] > 0.85 + max(len(t) for t in order[c::4]) * char
+    outlines = [pc for pc in ax.collections if len(pc.get_edgecolors()) and pc.get_facecolors().size == 0]
+    assert len(outlines) == 1 and len(outlines[0].get_paths()) == 1, "only the Hydrophobic swatch is outlined"
+    assert tuple(outlines[0].get_edgecolors()[0][:3]) == (0.0, 0.0, 0.0)
+    assert outlines[0].get_linewidths()[0] == pytest.approx(0.25)
+
+
+def test_barcode_white_segments_keep_light_grey_outline(globin):
+    ids, seqs = globin
+    svg = render_alignment(ids, seqs, 0, {**TRACK, "include_barcode_legend": False}, "svg", 72).decode()
+    assert "#d9d9d9" in svg.lower(), "white barcode segments keep the light-grey outline"

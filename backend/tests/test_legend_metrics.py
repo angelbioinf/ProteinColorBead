@@ -33,6 +33,6 @@ def test_predicted_extent_matches_pdf_width(family, size, cols, cell):
     data = render_alignment(["a", "b"], ["ADKNQ-GPCMX"[:cols]] * 2, settings=s, fmt="pdf")
     data = data[0] if isinstance(data, tuple) else data
     width_in = float(re.search(rb"/MediaBox \[([^\]]*)\]", data).group(1).split()[2]) / 72 - 0.3
-    per_row, _, col_w, _, _ = barcode_legend_layout((cols - 1) * 0.95 + 1.5, size)
-    pred = max((i % per_row) * col_w + 0.85 + size * w / 36 for i, w in enumerate(METRICS["widths_at_1pt"][family])) * cell
+    n_cols, _, col_x, _, _ = barcode_legend_layout((cols - 1) * 0.95 + 1.5, size)
+    pred = max(col_x[i % n_cols] + 0.85 + size * w / 36 for i, w in enumerate(METRICS["widths_at_1pt"][family])) * cell
     assert width_in == pytest.approx(pred, abs=0.005)

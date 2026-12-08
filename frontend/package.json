@@ -1,6 +1,6 @@
 {
-  "name": "frontend",
-  "version": "0.1.0",
+  "name": "proteincolorbead-frontend",
+  "version": "3.4.0",
   "private": true,
   "dependencies": {
     "@fontsource-variable/source-serif-4": "^5.3.1",

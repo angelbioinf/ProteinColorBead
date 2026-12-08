@@ -1,0 +1,28 @@
+{
+  "title": "ProteinColorBead",
+  "upload_type": "software",
+  "version": "3.4.0",
+  "license": "MIT",
+  "creators": [
+    {
+      "name": "Gonzalez Wong, Angel",
+      "affiliation": "Laboratori de Medicina Computacional, Unitat de Bioestadistica, Facultat de Medicina, Universitat Autonoma de Barcelona"
+    }
+  ],
+  "description": "A visualization tool for pre-aligned protein sequences. Each residue is represented by a physicochemically inspired symbol, where shape, size, and color encode the amino acid's properties.",
+  "keywords": [
+    "multiple sequence alignment",
+    "protein",
+    "physicochemical properties",
+    "amino acids",
+    "visualization",
+    "bioinformatics"
+  ],
+  "related_identifiers": [
+    {
+      "identifier": "https://github.com/angelbioinf/ProteinColorBead",
+      "relation": "isSupplementTo",
+      "scheme": "url"
+    }
+  ]
+}

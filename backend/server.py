@@ -28,7 +28,7 @@ from msa_core.symbols import symbol_spec  # noqa: E402
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s")
 logger = logging.getLogger("msa")
 
-app = FastAPI(title="Protein Venn MSA Visualizer API", version="1.0.0")
+app = FastAPI(title="ProteinColorBead API", version="3.4.0")
 api = APIRouter(prefix="/api")
 render_slots = asyncio.Semaphore(config.MAX_CONCURRENT_RENDERS)
 parse_slots = asyncio.Semaphore(config.MAX_CONCURRENT_PARSES)
@@ -149,14 +149,41 @@ def _too_large():
             "errors": [f"Maximum accepted size is {mb:g} MB ({config.MAX_UPLOAD_BYTES:,} bytes). Split the alignment or remove sequences."]}
 
 
-@app.middleware("http")
-async def upload_size_guard(request: Request, call_next):
-    # Reject oversized uploads from Content-Length before the multipart body is received/spooled.
-    if request.url.path == "/api/alignment/parse":
-        length = request.headers.get("content-length")
-        if length and length.isdigit() and int(length) > config.MAX_UPLOAD_BYTES + MULTIPART_OVERHEAD:
-            return JSONResponse(status_code=413, content={"detail": _too_large()})
-    return await call_next(request)
+class UploadSizeGuard:
+    """Limit the request body of the upload route, independently of the Host header and of Content-Length.
+
+    The route is matched on the raw ASGI path. A declared Content-Length above the limit is rejected before
+    any body is read; otherwise the body is counted while it streams in (covers chunked uploads without
+    Content-Length) and the request is aborted as soon as the limit is exceeded.
+    """
+
+    PATH = "/api/alignment/parse"
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http" or scope["path"] != self.PATH:
+            return await self.app(scope, receive, send)
+        limit = config.MAX_UPLOAD_BYTES + MULTIPART_OVERHEAD
+        declared = dict(scope["headers"]).get(b"content-length", b"").decode("latin-1")
+        if declared.isdigit() and int(declared) > limit:
+            return await JSONResponse(status_code=413, content={"detail": _too_large()})(scope, receive, send)
+        received = 0
+
+        async def counted_receive():
+            nonlocal received
+            message = await receive()
+            if message["type"] == "http.request":
+                received += len(message.get("body", b""))
+                if received > limit:
+                    raise HTTPException(413, detail=_too_large())
+            return message
+
+        await self.app(scope, counted_receive, send)
+
+
+app.add_middleware(UploadSizeGuard)
 
 
 @api.post("/alignment/parse")
@@ -241,7 +268,7 @@ async def export(request: Request, body: ExportRequest):
             raise HTTPException(422, detail={"message": str(exc), "errors": []})
     suffix = f"_{body.dpi}dpi" if body.format == "png" else ""
     return Response(content, media_type=MEDIA_TYPES[body.format],
-                    headers={"Content-Disposition": f'attachment; filename="venn_msa{suffix}.{body.format}"'})
+                    headers={"Content-Disposition": f'attachment; filename="ProteinColorBead{suffix}.{body.format}"'})
 
 
 @api.get("/reference/legend")

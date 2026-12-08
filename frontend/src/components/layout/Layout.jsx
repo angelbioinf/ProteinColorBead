@@ -1,4 +1,5 @@
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
+import { ABOUT } from "@/config/about";
 
 // Same path as the previous lucide Hexagon icon (24x24, stroke 2, round joins).
 const HEX_PATH = "M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z";
@@ -61,7 +62,7 @@ function SiteFooter() {
   return (
     <footer className="border-t border-slate-200 bg-white">
       <div className="mx-auto flex max-w-6xl flex-col gap-2 px-6 py-8 text-xs text-slate-500 sm:flex-row sm:justify-between">
-        <span className="font-mono">ProteinColorBead · v1.0.0</span>
+        <span className="font-mono" data-testid="footer-version">ProteinColorBead · v{ABOUT.version}</span>
         <span>Files are processed temporarily and never stored. <Link to="/privacy" className="text-blue-700 hover:underline" data-testid="footer-privacy-link">Privacy</Link></span>
       </div>
     </footer>

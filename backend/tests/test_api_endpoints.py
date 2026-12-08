@@ -1,4 +1,4 @@
-# API regression tests for Protein Venn MSA Visualizer (public URL)
+# API regression tests for ProteinColorBead (public URL)
 import io
 import os
 import struct

@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { PageShell, Block } from "@/components/layout/PageShell";
 import { ABOUT } from "@/config/about";
 
@@ -27,7 +28,7 @@ export default function About() {
           <p>ProteinColorBead is distributed under the MIT License.</p>
           <p>Copyright © 2026 Angel Gonzalez Wong.<span className="block">Developed at the Universitat Autònoma de Barcelona (UAB).</span></p>
           <p>The MIT License permits the use, modification and redistribution of the software, provided that the original copyright and license notices are retained.</p>
-          <p><a href="/license" className="text-blue-700 hover:underline" data-testid="about-license-link">View full MIT License</a></p>
+          <p><Link to="/license" className="text-blue-700 hover:underline" data-testid="about-license-link">View full MIT License</Link></p>
         </div>
       </Block>
       <Block title="Acknowledgments">

@@ -101,11 +101,11 @@ describe("export size estimate includes the Property Barcode legend", () => {
   test("a legend wider than a narrow alignment widens the estimate", () => {
     const est = estimateFigure(12, 6, { ...base, include_barcode_legend: true, label_size: 14 });
     expect(est.height).toBeCloseTo(8.075, 3);
-    expect(est.width).toBeCloseTo(11.9262, 3); // vector-export legend extent from the backend
+    expect(est.width).toBeCloseTo(12.1072, 3); // vector-export legend extent from the backend
   });
   test.each([
-    ["DejaVu Sans", 10, 6, 0.5, 9.3462], ["Liberation Sans", 14, 6, 0.5, 11.5724], ["DejaVu Serif", 8, 3, 0.3, 4.8622],
-    ["Liberation Serif", 10, 6, 0.5, 8.9356], ["DejaVu Sans Mono", 14, 6, 0.5, 12.672],
+    ["DejaVu Sans", 10, 6, 0.5, 9.4753], ["Liberation Sans", 14, 6, 0.5, 11.7777], ["DejaVu Serif", 8, 3, 0.3, 4.9275],
+    ["Liberation Serif", 10, 6, 0.5, 9.0591], ["DejaVu Sans Mono", 14, 6, 0.5, 13.023],
   ])("legend width uses %s label metrics (size %d)", (font_family, label_size, cols, cell_inches, pdfWidth) => {
     const est = estimateFigure(4, cols, { ...base, include_barcode_legend: true, font_family, label_size, cell_inches });
     expect(Math.abs(est.width - pdfWidth)).toBeLessThan(0.005);

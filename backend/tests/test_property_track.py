@@ -436,7 +436,7 @@ def test_barcode_legend_two_rows_of_four_and_black_hydrophobic_outline():
     from matplotlib.figure import Figure
     from msa_core.composition import color_map
     order = ["Hydrophobic", "Negatively ionizable", "Sulfur-containing", "Gaps",
-             "Polar uncharged", "Positively ionizable", "Glycine / Proline", "Other / Non-standard (X, B, Z, U, O)"]
+             "Polar uncharged", "Positively ionizable", "Glycine / Proline", "Other / Non-standard (X, B, Z, U, O, J)"]
     assert [lab for _, lab in render.BARCODE_LEGEND] == order
     for width in (3.0, 40.0, 400.0):  # layout no longer depends on the alignment width
         assert render.barcode_legend_layout(width, 10)[:2] == (4, 2)

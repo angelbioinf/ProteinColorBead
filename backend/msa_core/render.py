@@ -320,7 +320,7 @@ def _draw_property_track(ax, seqs, hs, y_top, k, cmap=None):
 
 BARCODE_LEGEND = [("hydrophobic", "Hydrophobic"), ("negative", "Negatively ionizable"), ("sulfur", "Sulfur-containing"), ("gap", "Gaps"),
                   ("polar", "Polar uncharged"), ("positive", "Positively ionizable"), ("special", "Glycine / Proline"),
-                  ("other", "Other / Non-standard (X, B, Z, U, O)")]  # row-major: two rows of four
+                  ("other", "Other / Non-standard (X, B, Z, U, O, J)")]  # row-major: two rows of four
 BARCODE_LEGEND_COLS = 4
 HYDROPHOBIC_LEGEND_OUTLINE = "#000000"  # legend swatch only; barcode white segments keep their light-grey outline
 

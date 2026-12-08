@@ -16,6 +16,6 @@ def test_figure_is_the_supplied_file():
 
 def test_methodology_page_uses_figure_with_native_aspect_ratio():
     page = (ROOT / "frontend" / "src" / "pages" / "Methodology.jsx").read_text()
-    m = re.search(r'src="/images/venn_physchem_encoding_scheme_v4_wm\.webp".*?width=\{(\d+)\} height=\{(\d+)\} className="h-auto w-full max-w-\[703px\]"', page, re.S)
+    m = re.search(r'src=\{asset\("/images/venn_physchem_encoding_scheme_v4_wm\.webp"\)\}.*?width=\{(\d+)\} height=\{(\d+)\} className="h-auto w-full max-w-\[703px\]"', page, re.S)
     assert m, "figure keeps the existing 703 px display width with automatic height"
     assert (int(m[1]), int(m[2])) == Image.open(FIGURE).size

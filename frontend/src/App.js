@@ -10,11 +10,12 @@ import Documentation from "@/pages/Documentation";
 import About from "@/pages/About";
 import Privacy from "@/pages/Privacy";
 import License from "@/pages/License";
+import { BASE_PATH } from "@/lib/basePath";
 
 function App() {
   return (
     <AppProvider>
-      <BrowserRouter>
+      <BrowserRouter basename={BASE_PATH || undefined}>
         <Routes>
           <Route element={<Layout />}>
             <Route path="/" element={<Home />} />

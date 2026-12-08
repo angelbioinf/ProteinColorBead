@@ -21,6 +21,8 @@ Contents
 - [G. Updating and maintenance](#g-updating-and-maintenance)
 - [H. Testing an installation](#h-testing-an-installation)
 - [I. Troubleshooting](#i-troubleshooting)
+- [J. Deployment under a URL subpath](#j-deployment-under-a-url-subpath)
+- [K. Tested configurations and long-term maintenance](#k-tested-configurations-and-long-term-maintenance)
 
 ---
 
@@ -31,11 +33,12 @@ Contents
 | Component | Required version | Notes |
 |---|---|---|
 | Linux | Debian 12, Ubuntu 22.04/24.04 or a comparable distribution | macOS works for local development. Windows is not tested (use WSL2 or Docker). |
-| Python | 3.11 | Backend (FastAPI, Biopython, Matplotlib). Python packages are pinned in `backend/requirements.prod.txt`. |
-| Node.js | 20 LTS or newer | Needed only to build the frontend. The production frontend is static files. |
+| Python | 3.11 | Backend (FastAPI, Biopython, Matplotlib). Direct Python packages are pinned in `backend/requirements.prod.txt`; `backend/requirements.lock.txt` pins the complete tested environment, including transitive packages. |
+| Node.js | 22 LTS or newer | Needed only to build the frontend. The production frontend is static files. |
 | Yarn | 1.22 (classic) | `corepack enable` provides the version declared in `frontend/package.json`. |
 | Fonts | DejaVu and Liberation | `fonts-dejavu-core` and `fonts-liberation` on Debian/Ubuntu. The export renderer offers DejaVu Sans/Serif/Sans Mono and Liberation Sans/Serif. |
 | Nginx | 1.18 or newer | Reverse proxy and static file server (server deployment). |
+| Apache HTTP Server | 2.4 | Alternative to Nginx; an example is provided for deployment under a URL subpath (section J). |
 | Certbot | any current version | Optional, for Let's Encrypt HTTPS certificates. |
 | Docker | Docker Engine 24+ with the Compose plugin v2.24+ | Only for the Docker deployment. |
 
@@ -74,7 +77,7 @@ cd backend
 python3.11 -m venv .venv
 . .venv/bin/activate
 pip install --upgrade pip
-pip install -r requirements.prod.txt
+pip install -r requirements.prod.txt -c requirements.lock.txt
 cp .env.example .env        # defaults are fine locally; see section E
 uvicorn server:app --host 127.0.0.1 --port 8001
 ```
@@ -119,7 +122,7 @@ browser ──HTTPS──> Nginx ──/api/──> Gunicorn/Uvicorn (127.0.0.1:
 sudo apt update
 sudo apt install -y git python3.11 python3.11-venv nginx certbot python3-certbot-nginx \
                     fonts-dejavu-core fonts-liberation curl
-# Node.js 20 LTS: use your distribution package if it is >= 20, or NodeSource / nvm.
+# Node.js 22 LTS: use your distribution package if it is >= 22, or NodeSource / nvm.
 node --version
 ```
 
@@ -143,7 +146,7 @@ APP=/opt/proteincolorbead/app     # adjust if you cloned elsewhere
 ```bash
 cd $APP
 sudo -u proteincolorbead python3.11 -m venv $APP/venv
-sudo -u proteincolorbead $APP/venv/bin/pip install -r backend/requirements.prod.txt
+sudo -u proteincolorbead $APP/venv/bin/pip install -r backend/requirements.prod.txt -c backend/requirements.lock.txt
 sudo -u proteincolorbead cp backend/.env.example backend/.env
 sudo -u proteincolorbead nano backend/.env       # set CORS_ORIGINS=https://proteincolorbead.example.org
 sudo chmod 640 backend/.env
@@ -224,7 +227,9 @@ A changed `backend/.env` takes effect after a backend restart. A changed fronten
 
 ## D. Docker deployment
 
-The repository contains a backend image (`backend/Dockerfile`: Python 3.11 slim + fonts + Gunicorn), a frontend image (`frontend/Dockerfile`: Node 20 build stage, then static files served by Nginx) and a Compose file with a reverse proxy. No database or other service is added.
+The repository contains a backend image (`backend/Dockerfile`: Python 3.11 slim + fonts + Gunicorn), a frontend image (`frontend/Dockerfile`: Node 22 build stage, then static files served by Nginx) and a Compose file with a reverse proxy. No database or other service is added.
+
+> **Validation status for version 3.4.0:** the Docker images have not been built or run for this version. `frontend/Dockerfile` now uses Node.js 22 and `backend/Dockerfile` installs with `requirements.lock.txt`; both changes are pending validation in an environment with Docker. Run `scripts/docker_verify.sh` (below) before using the Docker deployment in production.
 
 ### HTTP (local or behind an existing institutional HTTPS proxy)
 
@@ -311,10 +316,12 @@ The script prints `RESULT: PASSED` or `RESULT: FAILED` and exits with a non-zero
 
 | Variable | Meaning |
 |---|---|
-| `REACT_APP_BACKEND_URL` | Backend base URL without `/api`. Empty = same origin (production). `http://localhost:8001` for local development. |
+| `REACT_APP_BACKEND_URL` | Backend base URL without `/api`. Empty = same origin (production). `http://localhost:8001` for local development. For a subpath deployment, the subpath (for example `/proteincb`). |
+| `PUBLIC_URL` | Base path of the application. Unset or empty = server root. For a subpath deployment, the subpath without a trailing slash (for example `/proteincb`); see section J. |
 
 ### Security notes
 
+- Upload size is enforced by the backend itself (`UploadSizeGuard` in `backend/server.py`): a declared `Content-Length` above `MAX_UPLOAD_MB` is rejected with HTTP 413 before the body is read, and a body sent without `Content-Length` (chunked) is counted while it arrives and cut off at the limit. The check does not depend on the `Host` header. The proxy body limit (`client_max_body_size`, `LimitRequestBody`) remains a second barrier.
 - Do not expose port 8001 publicly. The backend trusts the `X-Forwarded-For` header set by the proxy for its per-IP rate limits; if clients can reach the backend directly they can bypass those limits.
 - The development server (`yarn start`) and `uvicorn --reload` are for development only. Production uses the static build and Gunicorn.
 - Keep `.env` files out of version control (they are listed in `.gitignore`). The provided `.env.example` files contain placeholders only; ProteinColorBead needs no API keys or passwords.
@@ -405,7 +412,7 @@ cd $APP
 sudo -u proteincolorbead git fetch --tags
 git -C $APP log --oneline -1                      # note the current version for rollback
 sudo -u proteincolorbead git pull                 # or: git checkout <tag>
-sudo -u proteincolorbead $APP/venv/bin/pip install -r backend/requirements.prod.txt
+sudo -u proteincolorbead $APP/venv/bin/pip install -r backend/requirements.prod.txt -c backend/requirements.lock.txt
 cd frontend && sudo -u proteincolorbead yarn install --frozen-lockfile && sudo -u proteincolorbead yarn build
 sudo systemctl restart proteincolorbead
 $APP/scripts/check_deployment.sh https://YOUR.DOMAIN
@@ -426,7 +433,7 @@ scripts/check_deployment.sh http://localhost:8080
 ```bash
 cd $APP
 sudo -u proteincolorbead git checkout <previous-commit-or-tag>
-sudo -u proteincolorbead $APP/venv/bin/pip install -r backend/requirements.prod.txt
+sudo -u proteincolorbead $APP/venv/bin/pip install -r backend/requirements.prod.txt -c backend/requirements.lock.txt
 cd frontend && sudo -u proteincolorbead yarn install --frozen-lockfile && sudo -u proteincolorbead yarn build
 sudo systemctl restart proteincolorbead
 ```
@@ -438,7 +445,7 @@ Because the application stores no data, rolling back has no data migration step.
 ### Routine maintenance
 
 - Operating system and Nginx security updates (`apt upgrade`).
-- Python dependencies are pinned in `backend/requirements.prod.txt` for reproducibility. To update them, change the versions, reinstall, and run the tests (section H) before deploying.
+- Python dependencies are pinned for reproducibility: direct packages in `backend/requirements.prod.txt`, the complete tested environment in `backend/requirements.lock.txt`. To update them, change the versions in `requirements.prod.txt`, install into an empty virtual environment, run the tests (section H), and regenerate the lock file with `pip freeze` before deploying.
 - Frontend dependencies are pinned by `frontend/yarn.lock`.
 - Check certificate renewal: `sudo certbot renew --dry-run`.
 
@@ -470,12 +477,21 @@ The suite calls a running backend over HTTP. Run it **directly against the backe
 
 ```bash
 cd backend
-pip install -r requirements-dev.txt
+pip install -r requirements-dev.txt -c requirements.lock.txt
 RATE_LIMIT_PER_MINUTE=100000 EXPORT_RATE_LIMIT_PER_MINUTE=100000 uvicorn server:app --port 8001 &
 REACT_APP_BACKEND_URL=http://127.0.0.1:8001 python -m pytest -q -n 0 tests
 ```
 
-Expected result: all tests pass (203 at the time of writing).
+Expected result: all tests pass (322 in version 3.4.0).
+
+### Frontend test suite and production build
+
+```bash
+cd frontend
+yarn install --frozen-lockfile
+CI=true yarn test --watchAll=false      # 115 tests in version 3.4.0
+yarn build
+```
 
 ---
 
@@ -493,4 +509,96 @@ Expected result: all tests pass (203 at the time of writing).
 | Worker killed / HTTP 503 on large files | Not enough memory. Reduce workers (`-w`) or `MAX_CONCURRENT_PARSES`, or add RAM. |
 | Fonts in exported figures look different | DejaVu/Liberation fonts missing on the server. Install `fonts-dejavu-core fonts-liberation` and restart the backend. |
 | Blank page after reload on a sub-page | Static server lacks the SPA fallback. Keep `try_files $uri /index.html;`. |
-| `yarn install --frozen-lockfile` fails | Use Yarn 1.22 (`corepack enable`) and Node.js 20+. |
+| `yarn install --frozen-lockfile` fails | Use Yarn 1.22 (`corepack enable`) and Node.js 22+. |
+| Under a subpath, menu links leave the subpath, sub-pages show the home page or the methodology figure is missing | The frontend was built without `PUBLIC_URL`. Rebuild as described in section J. |
+
+---
+
+## J. Deployment under a URL subpath
+
+ProteinColorBead can be published below a path of an existing site, for example `https://www.example.org/proteincb/`, instead of at the root of its own host name. The subpath is chosen when the frontend is built; nothing in the source code refers to a particular path. The backend is unchanged and still serves `/api/...`; the web server maps `<subpath>/api/` to it.
+
+Replace `/proteincb` below with your own subpath (no trailing slash).
+
+### 1. Build the frontend for the subpath
+
+```bash
+cd $APP/frontend
+PUBLIC_URL=/proteincb REACT_APP_BACKEND_URL=/proteincb yarn build
+```
+
+- `PUBLIC_URL` sets the base path of pages, links and static files (JavaScript, CSS, methodology figure, licence text, video, subtitles).
+- `REACT_APP_BACKEND_URL` makes the browser call `/proteincb/api/...`.
+
+Both values are embedded in the build. A build made for one path does not work under another path or at the root; rebuild after changing them. Without these variables the build is a root deployment, exactly as in sections C and D.
+
+Install and start the backend as in section C (steps 1–3 and 5). In `backend/.env`, `CORS_ORIGINS` is the origin of the site without the path, for example `https://www.example.org`.
+
+### 2. Web server
+
+The web server has to do three things: serve the build directory under the subpath, answer unknown paths below the subpath with `index.html` (so that reloading `/proteincb/docs` works), and forward `/proteincb/api/` to `http://127.0.0.1:8001/api/`.
+
+**Nginx** — add the blocks of [`deploy/nginx/subpath-example.conf`](../deploy/nginx/subpath-example.conf) to the existing `server { }` block, adjust the build directory, then `sudo nginx -t && sudo systemctl reload nginx`. To keep the API rate limit of section C, declare the `limit_req_zone` of `deploy/nginx/proteincolorbead.conf` at `http` level and add `limit_req zone=pcb_api burst=20 nodelay;` to the API location.
+
+**Apache HTTP Server 2.4** — enable the modules and include [`deploy/apache/subpath-example.conf`](../deploy/apache/subpath-example.conf) in the existing `<VirtualHost>`:
+
+```bash
+sudo a2enmod proxy proxy_http alias dir mime headers
+sudo cp $APP/deploy/apache/subpath-example.conf /etc/apache2/conf-available/proteincolorbead.conf
+sudo nano /etc/apache2/conf-available/proteincolorbead.conf      # adjust /proteincb and the build directory
+# add inside the <VirtualHost> of the site:  Include conf-available/proteincolorbead.conf
+sudo apachectl configtest && sudo systemctl reload apache2
+```
+
+The Apache example has no request rate limit; the backend's own per-IP limits (`RATE_LIMIT_PER_MINUTE`, `EXPORT_RATE_LIMIT_PER_MINUTE`) still apply. Apache needs read access to the build directory.
+
+### 3. Verify
+
+```bash
+$APP/scripts/check_deployment.sh https://www.example.org/proteincb
+B=https://www.example.org/proteincb
+curl -s -o /dev/null -w "%{http_code}\n" $B/docs                                   # 200 (SPA fallback)
+curl -s -o /dev/null -w "%{http_code} %{content_type}\n" -r 0-99 $B/media/ProteinColorBead_introduction.mp4    # 206 video/mp4
+curl -s -o /dev/null -w "%{http_code} %{content_type}\n" $B/media/ProteinColorBead_introduction_en.vtt        # 200
+```
+
+Then, in a browser: open `/proteincb/`, follow every menu link, reload the browser on `/proteincb/docs` and `/proteincb/methodology` (the methodology figure must be visible), upload an alignment, export a figure, and play the demonstration video with subtitles.
+
+Notes:
+
+- **Video.** The player needs HTTP range requests (status 206) to seek; Nginx and Apache support them for static files by default.
+- **Subtitles.** Nginx's default MIME table has no entry for `.vtt` and serves it as `text/plain`; the Apache example declares `text/vtt`. The player fetches the subtitles itself and works with either.
+- **Docker.** The provided Docker stack serves the application at the root of its port. Building the images for a subpath is not provided and has not been tested.
+
+---
+
+## K. Tested configurations and long-term maintenance
+
+### What was tested for version 3.4.0
+
+| Configuration | Status |
+|---|---|
+| Backend and frontend test suites, production build (Python 3.11, Node.js 22 and 24, Linux arm64) | Tested |
+| Clean installation from `requirements.lock.txt` and `yarn.lock` | Tested |
+| Root deployment behind Nginx 1.22 with `frontend/nginx.spa.conf` and `deploy/nginx/docker-http.conf` (run as plain Nginx, without Docker) | Tested |
+| Subpath deployment behind Nginx 1.22 with `deploy/nginx/subpath-example.conf` | Tested |
+| Subpath deployment behind Apache 2.4 (Debian 12) with `deploy/apache/subpath-example.conf` | Tested |
+| Docker images and Compose stack (`scripts/docker_verify.sh`) | **Pending**: not built or run for 3.4.0; run the script before relying on it |
+| Upload size protections (manipulated `Host`, missing `Content-Length`) directly on the backend and through Nginx and Apache | Tested |
+| systemd unit, HTTPS/Certbot steps, `deploy/nginx/proteincolorbead.conf` as a whole | Not re-tested for 3.4.0 |
+| x86-64 servers, Python versions other than 3.11, Node.js 20 | Not tested |
+| Automated browser engines: Chromium, Firefox (Gecko) and WebKit builds on Linux | Tested |
+| Desktop Google Chrome, Microsoft Edge, Mozilla Firefox and Apple Safari; mobile browsers | Not tested |
+
+### Keeping an instance running
+
+The application has no database and no stored data, so maintenance consists of keeping the platform supported:
+
+| Component | Version used | End of upstream support | Action |
+|---|---|---|---|
+| Python | 3.11 | October 2027 | Move to a newer Python before that date: install into an empty virtual environment, run the backend tests, regenerate `requirements.lock.txt`. |
+| Node.js (build only) | 22 LTS | April 2027 | Build with the next LTS release; run the frontend tests and the build. Node.js is not needed at run time. |
+| Create React App build tooling | `react-scripts` 5.0.1 | No longer developed upstream | Build-time only. The static build keeps working without it; a future release may need to change the build tool. |
+| Operating system, Nginx/Apache, TLS certificates | — | Distribution-dependent | Regular security updates; check certificate renewal. |
+
+Recommended routine, at least once a year and after any security announcement affecting FastAPI, Starlette, Uvicorn, Gunicorn or python-multipart: run `pip-audit -r backend/requirements.prod.txt` and `yarn audit --groups dependencies`, update the affected packages, run both test suites and `scripts/check_deployment.sh`, and regenerate the lock file.

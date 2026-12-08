@@ -10,4 +10,4 @@ def test_public_license_is_identical_to_repository_license():
 
 def test_license_attribution_unchanged():
     text = (ROOT / "LICENSE").read_text(encoding="utf-8")
-    assert text.startswith("MIT License\n\nCopyright (c) 2026 Angel Gonzalez Wong\nDeveloped at the Universitat Autònoma de Barcelona (UAB)\n")
+    assert text.startswith("MIT License\n\nCopyright (c) 2026 Angel Gonzalez Wong\n\nPermission is hereby granted, free of charge,")

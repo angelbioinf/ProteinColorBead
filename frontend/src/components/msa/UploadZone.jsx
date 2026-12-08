@@ -7,7 +7,7 @@ import { extractError, fetchSample, uploadAlignment } from "@/lib/api";
 import { useApp } from "@/context/AppContext";
 import { DEFAULT_SETTINGS } from "@/lib/settings";
 
-const ACCEPT = ".fasta,.fa,.faa,.pir,.msa,.aln";
+const ACCEPT = ".fasta,.fa,.faa,.pir,.msa,.aln,.sto,.msf";
 const MAX_MB = 30;
 const MAX_BYTES = MAX_MB * 1024 * 1024;
 
@@ -72,7 +72,7 @@ export const UploadZone = ({ compact = false, onLoaded }) => {
         <input ref={inputRef} type="file" accept={ACCEPT} className="hidden" data-testid="upload-file-input" onChange={(e) => handle(e.target.files?.[0])} />
         {busy ? <Loader2 className="mx-auto h-8 w-8 animate-spin text-blue-600" /> : <FileUp className="mx-auto h-8 w-8 text-blue-600 transition-transform group-hover:-translate-y-0.5" />}
         <p className="mt-3 text-sm font-medium text-slate-800">Drop a pre-aligned protein file here, or click to browse</p>
-        <p className="mt-1 font-mono text-xs text-slate-500">FASTA (.fasta .fa .faa) · PIR (.pir) · MSA (.msa) · Clustal (.aln) · max {MAX_MB} MB</p>
+        <p className="mt-1 font-mono text-xs text-slate-500">FASTA (.fasta .fa .faa) · PIR (.pir) · Clustal (.aln) · Stockholm (.sto) · MSF (.msf) · any of these (.msa) · max {MAX_MB} MB</p>
       </div>
       <div className="mt-4 flex flex-wrap items-center gap-2">
         <span className="text-xs text-slate-500">Or try a synthetic demo:</span>

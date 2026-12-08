@@ -15,9 +15,10 @@ authors:
     affiliation: >-
       Laboratori de Medicina Computacional, Unitat de Bioestadistica,
       Facultat de Medicina, Universitat Autonoma de Barcelona
-version: 1.0.0
+version: 3.4.0
 license: MIT
 repository-code: "https://github.com/angelbioinf/ProteinColorBead"
+url: "https://lmc.uab.cat/proteincb/"
 keywords:
   - multiple sequence alignment
   - protein
@@ -25,11 +26,11 @@ keywords:
   - amino acids
   - visualization
   - bioinformatics
-# When the article is published, add date-released, a DOI (identifiers) and a
-# preferred-citation block, for example:
+# Add date-released when the release is published and a DOI (identifiers) when one has been
+# assigned. When the article is published, add a preferred-citation block, for example:
 # preferred-citation:
 #   type: article
-#   title: "<article title>"
+#   title: "ProteinColorBead: a multichannel graphical encoding for protein sequence and multiple sequence alignment visualization"
 #   authors:
 #     - given-names: <given names>
 #       family-names: <family names>

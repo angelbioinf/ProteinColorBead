@@ -23,7 +23,7 @@ const ERRORS = [
   ["The sequences appear to be nucleotides", "Only A/C/G/T/U/N were found. Translate the sequences to protein before visualising."],
   ["Unrecognised alignment format", "The file must start with '>' (FASTA/PIR), 'CLUSTAL', '# STOCKHOLM' or contain an MSF header."],
   ["Malformed PIR file", "PIR records need a '>P1;ID' header, a description line, and a sequence ending in '*'."],
-  ["Unsupported file extension", "Rename the file to .fasta, .fa, .faa, .pir, .msa or .aln."],
+  ["Unsupported file extension", "Rename the file to .fasta, .fa, .faa, .pir, .aln, .sto, .msf or .msa."],
   ["File exceeds the 30 MB upload limit", "Split the alignment or remove unneeded sequences."],
   ["Export region contains too many residues / PNG too large", "Select a smaller region, lower the DPI or cell size, or export as PDF."],
 ];
@@ -44,9 +44,12 @@ export default function Documentation() {
         <table className="w-full text-sm"><tbody>
           <Row k=".fasta  .fa  .faa" v="Aligned FASTA. Headers start with '>'; the first word is the sequence identifier." />
           <Row k=".pir" v="PIR/NBRF (>P1;ID, description line, sequence terminated by '*'). Parsed with Bio.SeqIO 'pir'." />
-          <Row k=".msa" v="Format detected from content: aligned FASTA, PIR, Clustal, Stockholm or MSF." />
           <Row k=".aln" v="Clustal alignment (Bio.AlignIO 'clustal')." />
+          <Row k=".sto" v="Stockholm alignment (Bio.AlignIO 'stockholm')." />
+          <Row k=".msf" v="GCG MSF alignment (Bio.AlignIO 'msf')." />
+          <Row k=".msa" v="Generic extension for any of the formats above." />
         </tbody></table>
+        <p>The format is always detected from the file content (FASTA, PIR, Clustal, Stockholm or MSF), also for pasted text; the extension only has to be one of those listed.</p>
         <div className="grid gap-4 md:grid-cols-2"><Code>{FASTA_EX}</Code><Code>{PIR_EX}</Code></div>
         <p>Download a synthetic test file: <a className="text-blue-700 hover:underline" href={`${API}/samples/small/download`} data-testid="download-sample-small">demo_small.fasta</a></p>
       </Block>
@@ -96,7 +99,7 @@ export default function Documentation() {
           <Row k="Alignment layout" v="Choose Continuous or Wrapped visualization. Wrapped mode displays the alignment as vertically stacked blocks, with a configurable number of columns per block and a column-range header for each block." />
           <Row k="Columns per block" v="Set the number of alignment columns displayed in each wrapped block, including gaps. The default is 60." />
           <Row k="Colour Settings" v="Choose the Original, Pastel or High contrast palette and adjust Colour intensity (25–100%) and Colour contrast (80–130%). Only the red, blue and yellow fills change; white, black, gaps and non-standard residues keep their appearance. Applies to the visualizer, its legend, the Property Barcode and exports; Reset to original colours restores the reference colours." />
-          <Row k="Property Barcode" v="Display a physicochemical property bar beneath each alignment column. Each bar shows the proportions of ProteinColorBead symbol categories, including gaps, and updates automatically when the alignment is edited." />
+          <Row k="Property Barcode" v="Optional component, shown by default; Show Property Barcode switches it off or on. Displays a physicochemical property bar beneath each alignment column. Each bar shows the proportions of ProteinColorBead symbol categories, including gaps, and updates automatically when the alignment is edited." />
         </tbody></table>
         <p>Wrapped mode is available in View mode and in PNG, SVG, and PDF exports, while Edit Alignment mode retains the Continuous layout. Wrapping changes only the arrangement of columns: symbols, spacing, sequence order and column numbers are unchanged. A wrapped PDF taller than 200 in (the page limit of common PDF viewers) is split into several pages, each holding complete blocks with their headers.</p>
         <p data-testid="docs-property-track">The Physicochemical Property Barcode represents symbol-category composition, not sequence conservation. Every sequence contributes one observation per column (a residue or a gap), so the categories of each bar add up to 100%: hydrophobic (white), negatively ionizable (red), positively ionizable (blue), sulfur-containing (yellow), polar uncharged (one category, drawn as equal red and blue halves), backbone-special (black), gaps (grey) and other non-standard residues (hatched grey). Hiding property colours does not change the barcode, which always shows residue composition rather than the currently visible symbol fills. The barcode supports Continuous and Wrapped layouts (one barcode beneath every block) and can be included in PNG, SVG, and PDF exports; a region export uses only the exported rows and columns.</p>
@@ -107,7 +110,7 @@ export default function Documentation() {
           <Row k="SVG" v="Vector graphics. Residue letters are outlines; identifiers and numbers are editable text." />
           <Row k="PDF" v="Vector PDF with embedded TrueType fonts, ready for journal submission." />
           <Row k="Region" v="Complete alignment or the current selection. Position numbers keep the original alignment coordinates." />
-          <Row k="Content" v="Exported figures contain only the alignment: symbols, sequence identifiers and position numbers (plus the Property Barcode when it is enabled), with no legend." />
+          <Row k="Content" v="Exported figures contain the alignment: symbols, sequence identifiers and position numbers, plus the Property Barcode when it is shown. Include Property Barcode legend (on by default) adds the eight-category barcode legend below the figure; the amino acid symbol legend is not part of the figure and is available separately on the Methodology &amp; Legend page." />
           <Row k="Edited FASTA" v="Alignment data, not a figure: the current edited alignment as aligned FASTA (Download Edited FASTA)." />
         </tbody></table>
         <p>Limits: 200,000 residues per PNG/PDF export, 100,000 per SVG, 200 megapixels per PNG. For larger alignments, export regions.</p>

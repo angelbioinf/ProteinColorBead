@@ -12,5 +12,5 @@ RATE_LIMIT_PER_MINUTE = int(os.environ.get("RATE_LIMIT_PER_MINUTE", "60"))
 EXPORT_RATE_LIMIT_PER_MINUTE = int(os.environ.get("EXPORT_RATE_LIMIT_PER_MINUTE", "20"))
 UPLOAD_TMP_DIR = os.environ.get("UPLOAD_TMP_DIR") or None
 
-ALLOWED_EXTENSIONS = {".fasta", ".fa", ".faa", ".pir", ".msa", ".aln"}
+ALLOWED_EXTENSIONS = {".fasta", ".fa", ".faa", ".pir", ".msa", ".aln", ".sto", ".msf"}
 FONT_FAMILIES = ["DejaVu Sans", "Liberation Sans", "DejaVu Serif", "Liberation Serif", "DejaVu Sans Mono"]

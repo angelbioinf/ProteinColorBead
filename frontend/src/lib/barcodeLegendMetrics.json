@@ -7,7 +7,7 @@
   "Polar uncharged",
   "Positively ionizable",
   "Glycine / Proline",
-  "Other / Non-standard (X, B, Z, U, O)"
+  "Other / Non-standard (X, B, Z, U, O, J)"
  ],
  "widths_at_1pt": {
   "DejaVu Sans": [
@@ -18,7 +18,7 @@
    8.1428,
    9.5114,
    8.0865,
-   17.8204
+   18.7514
   ],
   "Liberation Sans": [
    5.613,
@@ -28,7 +28,7 @@
    7.337,
    8.447,
    7.28,
-   16.006
+   17.062
   ],
   "DejaVu Serif": [
    6.563,
@@ -38,7 +38,7 @@
    8.3845,
    9.7105,
    8.402,
-   18.2146
+   19.193
   ],
   "Liberation Serif": [
    5.277,
@@ -48,7 +48,7 @@
    6.5079,
    7.917,
    6.833,
-   14.858
+   15.747
   ],
   "DejaVu Sans Mono": [
    6.622,
@@ -58,7 +58,7 @@
    9.03,
    12.04,
    10.234,
-   21.672
+   23.478
   ]
  }
 }

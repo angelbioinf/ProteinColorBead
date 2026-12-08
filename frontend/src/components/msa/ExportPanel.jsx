@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { useApp } from "@/context/AppContext";
 import { downloadBlob, exportFigure, extractError } from "@/lib/api";
+import { figureFilename } from "@/lib/exportFilename";
 import { estimateFigure } from "@/lib/settings";
 import { estimateWrapped } from "@/lib/wrap";
 
@@ -58,9 +59,7 @@ export const ExportPanel = () => {
         settings,
       };
       const blob = await exportFigure(body);
-      const base = (alignment.filename || "alignment").replace(/\.[^.]+$/, "");
-      const tag = useSel ? `_pos${selection.c0 + 1}-${selection.c1 + 1}` : "";
-      downloadBlob(blob, `${base}_venn${tag}${format === "png" ? `_${dpi}dpi` : ""}.${format}`);
+      downloadBlob(blob, figureFilename({ filename: alignment.filename, format, dpi, selection: useSel ? selection : null }));
       toast.success(`${format.toUpperCase()} figure exported`);
     } catch (e) {
       const err = await extractError(e);

@@ -3,6 +3,7 @@ import { API } from "@/lib/api";
 import { PageShell, Block } from "@/components/layout/PageShell";
 import { SymbolGlyph } from "@/components/msa/SymbolGlyph";
 import { LegendStrip, LegendTable } from "@/components/msa/LegendGrid";
+import { asset } from "@/lib/basePath";
 
 const ClassCard = ({ spec, cls }) => (
   <div className="rounded-lg border border-slate-200 p-4" data-testid={`class-card-${cls.key}`}>
@@ -18,7 +19,7 @@ export default function Methodology() {
     <PageShell testId="methodology-page" eyebrow="Methodology & Legend" title="A Venn-inspired physicochemical alphabet"
       intro="Amino acid properties overlap. A residue can be aromatic and hydrophobic, polar, or positively ionizable. Conventional colour schemes cannot simultaneously convey these overlapping properties. Here each residue gets a symbol whose shape, size and colour combine its property classes, like overlapping regions of a Venn diagram.">
       <figure className="m-0 mb-12 flex justify-start">
-        <img src="/images/venn_physchem_encoding_scheme_v4_wm.webp" alt="ProteinColorBead Venn diagram and physicochemical encoding scheme of the amino acid symbols"
+        <img src={asset("/images/venn_physchem_encoding_scheme_v4_wm.webp")} alt="ProteinColorBead Venn diagram and physicochemical encoding scheme of the amino acid symbols"
           width={2000} height={926} className="h-auto w-full max-w-[703px]" data-testid="encoding-rules-venn-diagram" />
       </figure>
       <Block title="Encoding rules">

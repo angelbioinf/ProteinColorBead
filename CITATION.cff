@@ -16,6 +16,7 @@ authors:
       Laboratori de Medicina Computacional, Unitat de Bioestadistica,
       Facultat de Medicina, Universitat Autonoma de Barcelona
 version: 3.4.0
+date-released: 2026-12-08
 license: MIT
 repository-code: "https://github.com/angelbioinf/ProteinColorBead"
 url: "https://lmc.uab.cat/proteincb/"

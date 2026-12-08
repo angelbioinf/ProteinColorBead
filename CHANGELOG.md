@@ -4,7 +4,7 @@ All notable changes to ProteinColorBead are listed here, newest first. Entries a
 repository history and release notes. Versions 3.3.1, 3.3.2 and 3.3.4 were development iterations
 that were not tagged; their changes are included in the next tagged release.
 
-## [3.4.0] — Stable Scientific Publication Release
+## [3.4.0] — 2026-12-08 — Stable Scientific Publication Release
 
 Stabilization release intended as the reference version for the associated publication. The amino acid
 encoding, the Property Barcode calculation, the alignment editor and the default settings are unchanged.

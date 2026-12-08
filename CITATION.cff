@@ -17,6 +17,7 @@ authors:
       Facultat de Medicina, Universitat Autonoma de Barcelona
 version: 3.4.0
 date-released: 2026-12-08
+doi: 10.5281/zenodo.24984273
 license: MIT
 repository-code: "https://github.com/angelbioinf/ProteinColorBead"
 url: "https://lmc.uab.cat/proteincb/"
@@ -27,8 +28,7 @@ keywords:
   - amino acids
   - visualization
   - bioinformatics
-# Add date-released when the release is published and a DOI (identifiers) when one has been
-# assigned. When the article is published, add a preferred-citation block, for example:
+# When the article is published, add a preferred-citation block, for example:
 # preferred-citation:
 #   type: article
 #   title: "ProteinColorBead: a multichannel graphical encoding for protein sequence and multiple sequence alignment visualization"

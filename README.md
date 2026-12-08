@@ -1,5 +1,7 @@
 # ProteinColorBead
 
+[![DOI](https://zenodo.org/badge/github/1444264270.svg)](https://doi.org/10.5281/zenodo.24984272)
+
 ProteinColorBead is a web application for the visualization of **pre-aligned** protein multiple sequence alignments (MSA). Each amino acid is drawn as a symbol whose **shape, size and colour** encode overlapping physicochemical properties (hydrophobic, aromatic, sulfur-containing, negatively or positively ionizable, polar uncharged, special backbone residues), in the manner of overlapping regions of a Venn diagram. 
 
 The same symbol specification drives both the interactive browser viewer and the Matplotlib publication export, so the figure you download has the same geometry as what you see on screen.
@@ -186,6 +188,7 @@ Software citation (usable now):
   title   = {ProteinColorBead},
   version = {3.4.0},
   year    = {2026},
+  doi     = {10.5281/zenodo.24984273},
   url     = {https://github.com/angelbioinf/ProteinColorBead},
   license = {MIT}
 }

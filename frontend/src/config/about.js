@@ -16,6 +16,20 @@ export const ABOUT = {
     ],
     url: "http://lmc.uab.cat",
   },
+  software: {
+    citationPrefix: "Gonzalez Wong, A. (2026). ProteinColorBead (Version 3.4.0) [Computer software]. Zenodo.",
+    doi: "10.5281/zenodo.24984273",
+    conceptDoi: "10.5281/zenodo.24984272",
+    bibtex: `@software{proteincolorbead_software,
+  author  = {Gonzalez Wong, Angel},
+  title   = {ProteinColorBead},
+  version = {3.4.0},
+  year    = {2026},
+  doi     = {10.5281/zenodo.24984273},
+  url     = {https://github.com/angelbioinf/ProteinColorBead},
+  license = {MIT}
+}`,
+  },
   citation:
     "[Author A, Author B]. ProteinColorBead: a multichannel graphical encoding for protein sequence and multiple sequence alignment visualization. [Journal], [Year]. doi:[DOI]",
   bibtex: `@article{proteincolorbead,

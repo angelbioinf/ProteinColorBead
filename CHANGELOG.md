@@ -47,6 +47,19 @@ encoding, the Property Barcode calculation, the alignment editor and the default
   changes have not yet been built; run `scripts/docker_verify.sh` before relying on them.
 - API title renamed from the former working name to "ProteinColorBead API"; development comments removed.
 
+### Post-release bibliographic and documentation update
+These changes were made after the v3.4.0 release was tagged and archived (Zenodo,
+https://doi.org/10.5281/zenodo.24984273). They are not part of that archive and do not modify the
+scientific encoding or any application processing functionality. The version remains 3.4.0.
+- About page, How to cite: official Zenodo software citation with its version DOI, software BibTeX entry
+  and a link to the Zenodo record covering all versions, shown separately from the citation of the
+  article in preparation.
+- Release and bibliographic metadata synchronized: release date, Zenodo DOI in `CITATION.cff` and
+  `README.md`, DOI badge.
+- `docs/DEPLOYMENT.md`: validation information corrected to the final results (473 automated tests;
+  Docker and desktop browser validation performed by the author; remaining limitations). This supersedes
+  the statement above that the Docker changes had not yet been built.
+
 ## [3.3.9] — 2026-12-02 — Property Barcode Legend Refinement
 - Property Barcode legend arranged in a fixed two-row, four-column layout.
 - Thin black outline on the white Hydrophobic legend symbol.

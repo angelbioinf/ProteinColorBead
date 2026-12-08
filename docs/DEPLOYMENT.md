@@ -229,7 +229,7 @@ A changed `backend/.env` takes effect after a backend restart. A changed fronten
 
 The repository contains a backend image (`backend/Dockerfile`: Python 3.11 slim + fonts + Gunicorn), a frontend image (`frontend/Dockerfile`: Node 22 build stage, then static files served by Nginx) and a Compose file with a reverse proxy. No database or other service is added.
 
-> **Validation status for version 3.4.0:** the Docker images have not been built or run for this version. `frontend/Dockerfile` now uses Node.js 22 and `backend/Dockerfile` installs with `requirements.lock.txt`; both changes are pending validation in an environment with Docker. Run `scripts/docker_verify.sh` (below) before using the Docker deployment in production.
+> **Validation status for version 3.4.0:** the Docker deployment was validated by the author on 2026-12-08 with the final release candidate (Apple M3 Max, ARM64, macOS Sonoma 14.6.1, Docker Engine 29.9.3, Docker Compose 5.7.0): `scripts/docker_verify.sh`, Compose build and start-up, `scripts/check_deployment.sh`, a manual functional check of the local instance and Compose shutdown all passed, with FastAPI 0.165.2 and Starlette 1.10.0 installed in the backend image. Docker on Linux x86-64 and Docker under a URL subpath have not been validated; run `scripts/docker_verify.sh` (below) on the target host before production use.
 
 ### HTTP (local or behind an existing institutional HTTPS proxy)
 
@@ -482,14 +482,14 @@ RATE_LIMIT_PER_MINUTE=100000 EXPORT_RATE_LIMIT_PER_MINUTE=100000 uvicorn server:
 REACT_APP_BACKEND_URL=http://127.0.0.1:8001 python -m pytest -q -n 0 tests
 ```
 
-Expected result: all tests pass (322 in version 3.4.0).
+Expected result: all tests pass (350 in version 3.4.0).
 
 ### Frontend test suite and production build
 
 ```bash
 cd frontend
 yarn install --frozen-lockfile
-CI=true yarn test --watchAll=false      # 115 tests in version 3.4.0
+CI=true yarn test --watchAll=false      # 123 tests in version 3.4.0 (473 with the backend suite)
 yarn build
 ```
 
@@ -576,19 +576,41 @@ Notes:
 
 ### What was tested for version 3.4.0
 
+**Automated validation** (Linux arm64 container, Python 3.11, Node.js 22):
+
+| Check | Result |
+|---|---|
+| Backend test suite | 350 passed |
+| Frontend test suite | 123 passed |
+| Total | 473 passed |
+| Clean installation from `requirements.lock.txt` and `yarn.lock`; production builds for the server root and for `/proteincb` | Passed |
+| Root deployment behind Nginx 1.22 with `frontend/nginx.spa.conf` and `deploy/nginx/docker-http.conf` (run as plain Nginx, without Docker) | Passed |
+| Subpath deployment behind Nginx 1.22 with `deploy/nginx/subpath-example.conf` | Passed |
+| Subpath deployment behind Apache 2.4 (Debian 12) with `deploy/apache/subpath-example.conf` | Passed |
+| Upload size protections (manipulated `Host`, missing `Content-Length`) directly on the backend and through Nginx and Apache | Passed |
+| Scripted browser-engine runs on Linux (Chromium, Firefox/Gecko and WebKit builds) against the three deployments above | Passed |
+
+The browser-engine runs are scripted engine builds, not the desktop browsers listed below.
+
+**Validation performed by the author** (2026-12-08, Apple M3 Max, ARM64, macOS Sonoma 14.6.1):
+
+| Check | Result |
+|---|---|
+| Docker (Docker Engine 29.9.3, Docker Compose 5.7.0), final release candidate: archive SHA-256 verification, `scripts/docker_verify.sh`, Compose build and start-up, `scripts/check_deployment.sh`, manual functional check of the local instance, Compose shutdown | Passed |
+| Backend dependency versions in the Docker image | FastAPI 0.165.2, Starlette 1.10.0 |
+| Manual functional validation in desktop browsers (20-step checklist, second release candidate): Apple Safari 17.6, Google Chrome 158.0.8127.108, Mozilla Firefox 162.0, Microsoft Edge 158.0.4370.61 | Passed; one issue found, in export file names |
+| Export file names after correction (final release candidate): 16 targeted region-export checks across the four browsers | Passed |
+
+**Not validated:**
+
 | Configuration | Status |
 |---|---|
-| Backend and frontend test suites, production build (Python 3.11, Node.js 22 and 24, Linux arm64) | Tested |
-| Clean installation from `requirements.lock.txt` and `yarn.lock` | Tested |
-| Root deployment behind Nginx 1.22 with `frontend/nginx.spa.conf` and `deploy/nginx/docker-http.conf` (run as plain Nginx, without Docker) | Tested |
-| Subpath deployment behind Nginx 1.22 with `deploy/nginx/subpath-example.conf` | Tested |
-| Subpath deployment behind Apache 2.4 (Debian 12) with `deploy/apache/subpath-example.conf` | Tested |
-| Docker images and Compose stack (`scripts/docker_verify.sh`) | **Pending**: not built or run for 3.4.0; run the script before relying on it |
-| Upload size protections (manipulated `Host`, missing `Content-Length`) directly on the backend and through Nginx and Apache | Tested |
-| systemd unit, HTTPS/Certbot steps, `deploy/nginx/proteincolorbead.conf` as a whole | Not re-tested for 3.4.0 |
+| Actual institutional deployment | Not validated |
+| Docker on Linux x86-64 | Not validated |
+| Docker deployment under a URL subpath | Not provided, not validated |
+| Mobile browsers | Not validated |
+| systemd unit, HTTPS/Certbot steps and `deploy/nginx/proteincolorbead.conf` as a whole | Not re-tested for 3.4.0 |
 | x86-64 servers, Python versions other than 3.11, Node.js 20 | Not tested |
-| Automated browser engines: Chromium, Firefox (Gecko) and WebKit builds on Linux | Tested |
-| Desktop Google Chrome, Microsoft Edge, Mozilla Firefox and Apple Safari; mobile browsers | Not tested |
 
 ### Keeping an instance running
 

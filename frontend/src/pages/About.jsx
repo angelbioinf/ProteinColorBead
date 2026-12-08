@@ -20,8 +20,13 @@ export default function About() {
         </p>
       </Block>
       <Block title="How to cite">
+        <p className="font-semibold text-slate-900">Software</p>
+        <p data-testid="about-software-citation">{a.software.citationPrefix} <a href={`https://doi.org/${a.software.doi}`} target="_blank" rel="noopener noreferrer" className="text-blue-700 hover:underline" data-testid="about-software-doi-link">{`https://doi.org/${a.software.doi}`}</a></p>
+        <pre className="overflow-x-auto rounded-md border border-slate-200 bg-slate-50 p-4 font-mono text-xs" data-testid="about-software-bibtex">{a.software.bibtex}</pre>
+        <p className="text-sm">All versions (Zenodo record): <a href={`https://doi.org/${a.software.conceptDoi}`} target="_blank" rel="noopener noreferrer" className="text-blue-700 hover:underline" data-testid="about-software-concept-doi-link">{`https://doi.org/${a.software.conceptDoi}`}</a></p>
+        <p className="pt-2 font-semibold text-slate-900">Scientific article (in preparation)</p>
         <p data-testid="about-citation">{a.citation}</p>
-        <pre className="overflow-x-auto rounded-md border border-slate-200 bg-slate-50 p-4 font-mono text-xs">{a.bibtex}</pre>
+        <pre className="overflow-x-auto rounded-md border border-slate-200 bg-slate-50 p-4 font-mono text-xs" data-testid="about-article-bibtex">{a.bibtex}</pre>
       </Block>
       <Block title="License">
         <div className="space-y-2" data-testid="about-license">
